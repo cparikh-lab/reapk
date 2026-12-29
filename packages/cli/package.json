@@ -1,0 +1,13 @@
+{
+  "name": "@reapk/cli",
+  "version": "0.1.0",
+  "description": "Zero-runtime-dependency streaming CLI for defensive APK structural inspection.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "reapk": "./dist/cli/src/main.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

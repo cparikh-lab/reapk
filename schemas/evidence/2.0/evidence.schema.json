@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reapk.dev/schemas/evidence/2.0/evidence.schema.json",
+  "title": "reapk Evidence v2",
+  "description": "Formal static structural evidence record for one Android APK. Observations are typed metrics. Limitations are machine-readable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "provenance", "coverage", "observations", "limitations"],
+  "properties": {
+    "schema": { "const": "reapk.evidence/2.0" },
+    "target": { "$ref": "#/$defs/target" },
+    "provenance": { "$ref": "#/$defs/provenance" },
+    "coverage": { "$ref": "#/$defs/coverage" },
+    "observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/observation" }
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/limitation" }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "layerName": {
+      "type": "string",
+      "enum": ["zip", "manifest", "dex", "elf", "containers"]
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "sha256", "byte_length"],
+      "properties": {
+        "kind": { "const": "apk" },
+        "filename": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "byte_length": { "type": "integer", "minimum": 0 },
+        "package": { "type": ["string", "null"] },
+        "version_name": { "type": ["string", "null"] },
+        "version_code": { "type": ["integer", "null"] }
+      }
+    },
+    "analyzer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "config_hash"],
+      "properties": {
+        "name": { "const": "reapk" },
+        "version": { "type": "string", "minLength": 1 },
+        "config_hash": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "entryHash": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sha256", "uncompressed_bytes", "compressed_bytes", "method"],
+      "properties": {
+        "name": { "type": "string" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "uncompressed_bytes": { "type": "integer", "minimum": 0 },
+        "compressed_bytes": { "type": "integer", "minimum": 0 },
+        "method": { "type": "string", "enum": ["stored", "deflated", "other"] },
+        "occurrence": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["apk_sha256", "apk_byte_length", "analyzer", "entries"],
+      "properties": {
+        "apk_sha256": { "$ref": "#/$defs/sha256" },
+        "apk_byte_length": { "type": "integer", "minimum": 0 },
+        "analyzer": { "$ref": "#/$defs/analyzer" },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/entryHash" }
+        }
+      }
+    },
+    "layerCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "inspected", "total"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["complete", "partial", "skipped", "failed", "unknown"]
+        },
+        "inspected": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 },
+        "notes": { "type": "string" }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["zip", "manifest", "dex", "elf", "containers"],
+      "properties": {
+        "zip": { "$ref": "#/$defs/layerCoverage" },
+        "manifest": { "$ref": "#/$defs/layerCoverage" },
+        "dex": { "$ref": "#/$defs/layerCoverage" },
+        "elf": { "$ref": "#/$defs/layerCoverage" },
+        "containers": { "$ref": "#/$defs/layerCoverage" }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["apk", "zip_entry", "manifest", "dex", "elf", "abi", "container"]
+        },
+        "id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "observationValue": {
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }, { "type": "null" }]
+          }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "metric", "subject", "value", "unit", "basis"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "metric": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" },
+        "subject": { "$ref": "#/$defs/subject" },
+        "value": { "$ref": "#/$defs/observationValue" },
+        "unit": { "type": ["string", "null"] },
+        "basis": { "type": "string", "enum": ["measured", "derived"] }
+      }
+    },
+    "limitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "layers", "observation_ids"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "message": { "type": "string", "minLength": 1 },
+        "layers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/layerName" }
+        },
+        "observation_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

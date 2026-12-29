@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reapk.dev/schemas/atlas/1.0/snapshot.schema.json",
+  "title": "reapk atlas snapshot 1.0",
+  "description": "Immutable snapshot index. Evidence record SHA-256 values live in this index, outside the evidence records themselves.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "records"],
+  "properties": {
+    "schema": { "const": "reapk.atlas-snapshot/1.0" },
+    "records": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "evidence_sha256", "apk_sha256", "apk_byte_length"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "evidence_sha256": { "$ref": "#/$defs/sha256" },
+        "apk_sha256": { "$ref": "#/$defs/sha256" },
+        "apk_byte_length": { "type": "integer", "minimum": 0 },
+        "package": { "type": ["string", "null"] },
+        "version_name": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

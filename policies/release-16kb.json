@@ -1,0 +1,13 @@
+{
+  "schema": "reapk.policy/1.0",
+  "id": "release-16kb",
+  "version": "1.0.0",
+  "fail_closed": true,
+  "checks": [
+    { "id": "sixteen_kb_readiness", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "dex_budget_headroom", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "jni_consistency", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "native_hygiene", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "container_coverage", "required": true, "fail_on": ["fail", "unknown"] }
+  ]
+}

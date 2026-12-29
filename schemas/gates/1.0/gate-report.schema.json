@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reapk.dev/schemas/gates/1.0/gate-report.schema.json",
+  "title": "reapk gate report 1.0",
+  "description": "Separate gate report that references evidence and policy hashes. Gate results are never written back into the evidence record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "evidence_sha256", "policy_sha256", "policy_id", "status", "checks"],
+  "properties": {
+    "schema": { "const": "reapk.gate-report/1.0" },
+    "evidence_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "policy_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "policy_id": { "type": "string", "minLength": 1 },
+    "status": {
+      "type": "string",
+      "enum": ["pass", "warn", "fail", "unknown", "not_applicable"]
+    },
+    "checks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/checkResult" }
+    }
+  },
+  "$defs": {
+    "checkResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "message", "observation_ids"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "warn", "fail", "unknown", "not_applicable"]
+        },
+        "message": { "type": "string" },
+        "observation_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
