@@ -402,9 +402,11 @@ export function inspectApk(
         observations.push(obs("elf.library.exec_entropy", es, elf.exec_entropy, "bits_per_byte", "measured"));
         observations.push(obs("elf.library.text_entropy", es, elf.text_entropy, "bits_per_byte", "measured"));
         observations.push(obs("elf.library.max_load_segment_entropy", es, elf.max_load_segment_entropy, "bits_per_byte", "measured"));
+        observations.push(obs("elf.library.max_note_or_non_load_entropy", es, elf.max_note_or_non_load_entropy, "bits_per_byte", "measured"));
         observations.push(obs("elf.library.has_rwx_load_segment", es, elf.has_rwx_load_segment, null, "derived"));
         observations.push(obs("elf.library.suspected_encrypted_or_packed", es, elf.suspected_encrypted_or_packed, null, "derived"));
         observations.push(obs("elf.library.packer_markers", es, elf.packer_markers, null, "measured"));
+        observations.push(obs("elf.library.encryption_evidence", es, elf.encryption_evidence, null, "derived"));
         observations.push(obs("elf.library.e_shnum", es, elf.e_shnum, "sections", "measured"));
         if (!elf.has_text) {
           limitations.push({
@@ -695,14 +697,16 @@ function emitObfuscationObservations(observations: Observation[], apkSubject: Su
     const es: Subject = { kind: "elf", id: lib.path };
     observations.push(obs("obfuscation.elf.exec_entropy", es, lib.execEntropy, "bits_per_byte", "measured"));
     observations.push(obs("obfuscation.elf.max_load_segment_entropy", es, lib.maxLoadSegmentEntropy, "bits_per_byte", "measured"));
+    observations.push(obs("obfuscation.elf.max_note_or_non_load_entropy", es, lib.maxNoteOrNonLoadEntropy, "bits_per_byte", "measured"));
     observations.push(obs("obfuscation.elf.has_rwx_load_segment", es, lib.hasRwxLoadSegment, null, "derived"));
     observations.push(obs("obfuscation.elf.suspected_encrypted_or_packed", es, lib.suspectedEncryptedOrPacked, null, "derived"));
     observations.push(obs("obfuscation.elf.packer_markers", es, lib.packerMarkers, null, "measured"));
+    observations.push(obs("obfuscation.elf.encryption_evidence", es, lib.encryptionEvidence, null, "derived"));
   }
 }
 
 export function obfuscationView(evidence: EvidenceV2): Record<string, unknown> {
-  const observations = evidence.observations.filter((o) => o.metric.startsWith("obfuscation.") || o.metric.startsWith("elf.library.exec_") || o.metric.startsWith("elf.library.text_entropy") || o.metric.startsWith("elf.library.max_load") || o.metric.startsWith("elf.library.has_rwx") || o.metric.startsWith("elf.library.suspected") || o.metric.startsWith("elf.library.packer"));
+  const observations = evidence.observations.filter((o) => o.metric.startsWith("obfuscation.") || o.metric.startsWith("elf.library.exec_") || o.metric.startsWith("elf.library.text_entropy") || o.metric.startsWith("elf.library.max_load") || o.metric.startsWith("elf.library.max_note") || o.metric.startsWith("elf.library.has_rwx") || o.metric.startsWith("elf.library.suspected") || o.metric.startsWith("elf.library.packer") || o.metric.startsWith("elf.library.encryption_evidence"));
   const ids = new Set(observations.map((o) => o.id));
   const limitations = evidence.limitations.filter(
     (lim) =>
@@ -747,9 +751,11 @@ export function obfuscationView(evidence: EvidenceV2): Record<string, unknown> {
           path: id,
           execEntropy: get("obfuscation.elf.exec_entropy"),
           maxLoadSegmentEntropy: get("obfuscation.elf.max_load_segment_entropy"),
+          maxNoteOrNonLoadEntropy: get("obfuscation.elf.max_note_or_non_load_entropy"),
           hasRwxLoadSegment: get("obfuscation.elf.has_rwx_load_segment"),
           suspectedEncryptedOrPacked: get("obfuscation.elf.suspected_encrypted_or_packed"),
           packerMarkers: get("obfuscation.elf.packer_markers"),
+          encryptionEvidence: get("obfuscation.elf.encryption_evidence"),
         };
       }),
     observations,

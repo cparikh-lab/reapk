@@ -73,9 +73,11 @@ export interface NativeLibHardening {
   execEntropy: number | null;
   textEntropy: number | null;
   maxLoadSegmentEntropy: number | null;
+  maxNoteOrNonLoadEntropy: number | null;
   hasRwxLoadSegment: boolean;
   suspectedEncryptedOrPacked: boolean;
   packerMarkers: string[];
+  encryptionEvidence: string[];
   raspSignals: string[];
   superpackCarrier: boolean;
 }
@@ -316,7 +318,20 @@ function hasKnownAssetMagic(buf: Buffer): boolean {
   if (buf.length >= 4 && buf[0] === 0x28 && buf[1] === 0xb5 && buf[2] === 0x2f && buf[3] === 0xfd) return true;
   if (buf.length >= 8 && buf.subarray(0, 4).toString("binary").startsWith("dex\n")) return true;
   if (buf.length >= 4 && buf[0] === 0x7f && buf[1] === 0x45 && buf[2] === 0x4c && buf[3] === 0x46) return true;
+  if (buf.length >= 2 && buf[0] === 0x78 && (buf[1] === 0x01 || buf[1] === 0x9c || buf[1] === 0xda)) return true;
+  if (buf.length >= 3 && buf[0] === 0x42 && buf[1] === 0x5a && buf[2] === 0x68) return true;
   return false;
+}
+
+function isStandardCompressedBrowserAsset(path: string, bytes: Buffer | null): boolean {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".pak") || lower.endsWith(".dat")) {
+    return true;
+  }
+  if (!lower.endsWith(".bin") || bytes === null) {
+    return false;
+  }
+  return hasKnownAssetMagic(bytes);
 }
 
 function excludedAssetName(path: string, catalog: ObfuscationCatalog): boolean {
@@ -331,7 +346,7 @@ export function scanOpaqueAsset(catalog: ObfuscationCatalog, asset: AssetScanInp
   if (!asset.path.startsWith("assets/") || asset.path.endsWith("/")) {
     return null;
   }
-  if (excludedAssetName(asset.path, catalog)) {
+  if (excludedAssetName(asset.path, catalog) || isStandardCompressedBrowserAsset(asset.path, asset.bytes)) {
     return null;
   }
   if (asset.bytes === null) {
@@ -388,6 +403,26 @@ function raspHitsForLib(catalog: ObfuscationCatalog, path: string, elf: ElfInfo 
   return hits;
 }
 
+function isSuperpackCarrier(path: string, elf: ElfInfo | null): boolean {
+  const base = basename(path);
+  if (base === "libsuperpack.so") {
+    return true;
+  }
+  const markers = elf?.superpack_markers ?? [];
+  if (markers.length > 0) {
+    return true;
+  }
+  if (
+    elf &&
+    (elf.defined_exports.includes("_superpack_archive_start") ||
+      elf.defined_exports.includes("_superpack_archive_end") ||
+      elf.defined_exports.includes("_superpack_archive_size"))
+  ) {
+    return true;
+  }
+  return /^lib\/[^/]+\/libs\.so$/.test(path) && markers.length > 0;
+}
+
 export function analyzeNativeLib(
   catalog: ObfuscationCatalog,
   input: ElfScanInput,
@@ -398,9 +433,7 @@ export function analyzeNativeLib(
   const elf = input.elf;
   const sectionless = elf ? elf.e_shnum === 0 || !elf.section_headers_present || !elf.shstrtab_present || !elf.has_text : false;
   const jniOnLoadOnly = Boolean(elf && elf.jni_onload && elf.java_exports_defined.length === 0);
-  const superpackCarrier = Boolean(
-    elf && (elf.defined_exports.includes("_superpack_archive_start") || elf.defined_exports.includes("_superpack_archive_end")),
-  ) || base === "libsuperpack.so";
+  const superpackCarrier = isSuperpackCarrier(input.path, elf);
   let suspected = Boolean(elf?.suspected_encrypted_or_packed);
   if (superpackCarrier && elf && elf.packer_markers.length === 0 && !elf.has_rwx_load_segment) {
     suspected = false;
@@ -415,9 +448,11 @@ export function analyzeNativeLib(
     execEntropy: elf?.exec_entropy ?? null,
     textEntropy: elf?.text_entropy ?? null,
     maxLoadSegmentEntropy: elf?.max_load_segment_entropy ?? null,
+    maxNoteOrNonLoadEntropy: elf?.max_note_or_non_load_entropy ?? null,
     hasRwxLoadSegment: elf?.has_rwx_load_segment ?? false,
     suspectedEncryptedOrPacked: suspected,
     packerMarkers: elf?.packer_markers ?? [],
+    encryptionEvidence: superpackCarrier ? [] : (elf?.encryption_evidence ?? []),
     raspSignals: raspHitsForLib(catalog, input.path, elf),
     superpackCarrier,
   };
@@ -512,12 +547,13 @@ export function detectObfuscation(
 
   const nativeLibs = input.elfFiles.map((elf) => analyzeNativeLib(catalog, elf));
   const sectionlessElfPaths = nativeLibs.filter((n) => n.sectionless).map((n) => n.path);
+  const classifyingNativeLibs = nativeLibs.filter((n) => !n.superpackCarrier);
   const shortHexNativeLibs = nativeLibs.filter((n) => n.shortHexName).map((n) => n.path);
   const tinyStubNativeLibs = nativeLibs.filter((n) => n.tinyStub).map((n) => n.path);
   const jniOnLoadOnlyLibs = nativeLibs.filter((n) => n.jniOnLoadOnly).map((n) => n.path);
   const raspSignals = [...new Set(nativeLibs.flatMap((n) => n.raspSignals))];
-  const encryptedNativeLibs = nativeLibs.filter((n) => n.suspectedEncryptedOrPacked).map((n) => n.path);
-  const rwxNativeLibs = nativeLibs.filter((n) => n.hasRwxLoadSegment).map((n) => n.path);
+  const encryptedNativeLibs = classifyingNativeLibs.filter((n) => n.suspectedEncryptedOrPacked).map((n) => n.path);
+  const rwxNativeLibs = classifyingNativeLibs.filter((n) => n.hasRwxLoadSegment).map((n) => n.path);
 
   const highEntropyOpaqueAssets: OpaqueAssetHit[] = [];
   for (const asset of input.assets) {
@@ -715,12 +751,14 @@ export function detectObfuscation(
 
   const hasPackerStub = stub.hits.length > 0;
   const hasCommercial = detectedTools.some((t) => t.category === "commercial_obfuscator" || t.category === "commercial_protector" || t.category === "packer");
-  const hasEncryptedDexSignals =
-    highEntropyOpaqueAssets.length > 0 && input.dexFiles.some((d) => d.role === "asset");
+  const classifyingSectionless = classifyingNativeLibs.filter((n) => n.sectionless).map((n) => n.path);
+  const classifyingShortHex = classifyingNativeLibs.filter((n) => n.shortHexName).map((n) => n.path);
+  const classifyingRasp = [...new Set(classifyingNativeLibs.flatMap((n) => n.raspSignals))];
+  const hasEncryptedDexSignals = highEntropyOpaqueAssets.length > 0 && (hasPackerStub || classMetrics.classloaderSignals.length > 0);
   const hardenedNative =
-    sectionlessElfPaths.length > 0 ||
-    shortHexNativeLibs.length > 0 ||
-    raspSignals.length > 0 ||
+    classifyingSectionless.length > 0 ||
+    classifyingShortHex.length > 0 ||
+    classifyingRasp.length > 0 ||
     encryptedNativeLibs.length > 0 ||
     rwxNativeLibs.length > 0;
   const hasR8 = markerKinds.has("r8") || markerKinds.has("proguard");
@@ -732,13 +770,17 @@ export function detectObfuscation(
   let classification: ObfuscationClassification = "unknown";
   let classificationConfidence: DetectionConfidence = "low";
 
-  if (hasPackerStub || hasEncryptedDexSignals || (hasCommercial && (highEntropyOpaqueAssets.length > 0 || input.dexFiles.some((d) => d.role === "asset")))) {
+  if (
+    hasPackerStub ||
+    hasEncryptedDexSignals ||
+    (hasCommercial && (highEntropyOpaqueAssets.length > 0 || encryptedNativeLibs.length > 0 || classMetrics.classloaderSignals.length > 0))
+  ) {
     classification = "packed_or_encrypted_dex";
     classificationConfidence = hasPackerStub || hasCommercial ? "high" : "medium";
   } else if (
     hasCommercial ||
     classMetrics.nonAsciiClassNames > 0 ||
-    (hardenedNative && (highEntropyOpaqueAssets.length > 0 || sectionlessElfPaths.length > 0 || rwxNativeLibs.length > 0 || encryptedNativeLibs.length > 0))
+    (hardenedNative && (highEntropyOpaqueAssets.length > 0 || classifyingSectionless.length > 0 || rwxNativeLibs.length > 0 || encryptedNativeLibs.length > 0))
   ) {
     classification = "hardened_or_commercial_obfuscator";
     classificationConfidence = hasCommercial ? "high" : "medium";
@@ -780,7 +822,7 @@ export function detectObfuscation(
     limitations.push({
       code: "OBFUSCATION_NATIVE_ENTROPY_NOT_PROOF",
       message:
-        "Executable-segment or .text entropy at or above 7.4 bits/byte, a high-entropy non-standard section, or a UPX marker is recorded as suspectedEncryptedOrPacked. Entropy alone does not prove a specific packer.",
+        "Executable-segment or .text entropy at or above 7.4 bits/byte, a high-entropy PT_NOTE or non-PT_LOAD payload, a high-entropy non-standard section, or a UPX marker is recorded as suspectedEncryptedOrPacked. Entropy alone does not prove a specific packer.",
       layers: ["elf"],
     });
   }

@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validateEvidence } from "../packages/contract/dist/index.js";
-import { parseDexStructure, scanDexCompilerMarkers } from "../packages/cli/dist/cli/src/parsers/dex.js";
+import { parseDexStructure, scanDexCompilerMarkers, redexMarkerIn } from "../packages/cli/dist/cli/src/parsers/dex.js";
 import { parseElf } from "../packages/cli/dist/cli/src/parsers/elf.js";
 import { shannonEntropyBuffer } from "../packages/cli/dist/cli/src/entropy.js";
 import { BufferSource } from "../packages/cli/dist/cli/src/io.js";
@@ -257,4 +258,123 @@ test("query --view obfuscation and inspect --summary expose native encryption fi
   const summaryBody = JSON.parse(summary.stdout);
   assert.equal(summaryBody.obfuscation.view, "obfuscation");
   assert.ok(summaryBody.limitations.length > 0);
+});
+
+test("sectionless ELF with high-entropy PT_NOTE payload is flagged", () => {
+  const elf = buildElf({
+    sectionless: true,
+    omitSymtab: true,
+    jniOnLoad: true,
+    exports: ["Java_com_example_Native_ping"],
+    ptNoteHighEntropy: true,
+    ptNoteSize: 8192,
+  });
+  const parsed = parseElf(new BufferSource(elf), "arm64-v8a");
+  assert.equal(parsed.e_shnum, 0);
+  assert.equal(parsed.text_entropy, null);
+  assert.ok(parsed.max_note_or_non_load_entropy !== null && parsed.max_note_or_non_load_entropy >= 7.5);
+  assert.equal(parsed.suspected_encrypted_or_packed, true);
+  assert.ok(parsed.encryption_evidence.some((item) => item.includes("high_entropy_pt_note_payload")));
+
+  const apk = writeTempApk([
+    { name: "AndroidManifest.xml", data: buildManifest({ extractNativeLibs: true, applicationName: "com.example.App" }), method: "deflated" },
+    { name: "classes.dex", data: buildFullDex({ classNames: ["com.example.App"], extraStrings: ['~~D8{"min-api":24}'] }), method: "deflated" },
+    { name: "lib/arm64-v8a/libnote.so", data: elf, method: "stored" },
+  ], { alignStored: true });
+  const evidence = inspectJson(apk);
+  assert.equal(metric(evidence, "elf.library.suspected_encrypted_or_packed", "lib/arm64-v8a/libnote.so").value, true);
+  assert.ok(metric(evidence, "elf.library.max_note_or_non_load_entropy", "lib/arm64-v8a/libnote.so").value >= 7.5);
+  assert.ok(metric(evidence, "elf.library.encryption_evidence", "lib/arm64-v8a/libnote.so").value.some((item) => String(item).includes("high_entropy_pt_note_payload")));
+});
+
+test("manufacturedexpectations does not trigger Redex detection", () => {
+  assert.equal(redexMarkerIn("manufacturedexpectations"), null);
+  assert.equal(scanDexCompilerMarkers(["manufacturedexpectations"]).some((m) => m.kind === "redex"), false);
+  assert.equal(redexMarkerIn("$redex_init_class"), "$redex_init_class");
+  const apk = writeTempApk([
+    { name: "AndroidManifest.xml", data: buildManifest({ extractNativeLibs: true, applicationName: "com.example.App" }), method: "deflated" },
+    {
+      name: "classes.dex",
+      data: buildFullDex({
+        classNames: ["com.example.App", "com.example.MainActivity"],
+        extraStrings: ["manufacturedexpectations", '~~D8{"min-api":24}'],
+      }),
+      method: "deflated",
+    },
+    { name: "lib/arm64-v8a/libdemo.so", data: buildElf({ omitSymtab: true, jniOnLoad: true, exports: ["Java_com_example_Native_ping"] }), method: "stored" },
+  ], { alignStored: true });
+  const evidence = inspectJson(apk);
+  const tools = metric(evidence, "obfuscation.detected_tools").value;
+  assert.equal(tools.some((t) => t.id === "redex"), false);
+  assert.equal(metric(evidence, "obfuscation.compiler_markers").value.some((m) => String(m).toLowerCase().includes("redex")), false);
+});
+
+test("Go .noptrdata high entropy does not flag native encryption when .text entropy is normal", () => {
+  const elf = buildElf({
+    omitSymtab: true,
+    jniOnLoad: true,
+    exports: ["Java_com_example_Native_ping"],
+    goNoptrdataHighEntropy: true,
+    goNoptrdataSize: 8192,
+  });
+  const parsed = parseElf(new BufferSource(elf), "arm64-v8a");
+  assert.ok(parsed.text_entropy !== null && parsed.text_entropy < 7.4);
+  assert.equal(parsed.suspected_encrypted_or_packed, false);
+  assert.equal(parsed.high_entropy_nonstandard_sections.includes(".noptrdata"), false);
+});
+
+test("sectionless Superpack libs.so carrier is not classified as hardened by itself", () => {
+  const apk = writeTempApk([
+    { name: "AndroidManifest.xml", data: buildManifest({ extractNativeLibs: true, applicationName: "com.example.App" }), method: "deflated" },
+    {
+      name: "classes.dex",
+      data: buildFullDex({
+        classNames: ["com.example.App", "com.example.MainActivity"],
+        extraStrings: ['~~D8{"min-api":24}'],
+      }),
+      method: "deflated",
+    },
+    {
+      name: "lib/arm64-v8a/libs.so",
+      data: buildElf({
+        sectionless: true,
+        omitSymtab: true,
+        jniOnLoad: false,
+        exports: ["_superpack_archive_start", "_superpack_archive_end", "_superpack_archive_size"],
+      }),
+      method: "stored",
+    },
+  ], { alignStored: true });
+  const evidence = inspectJson(apk);
+  assert.notEqual(metric(evidence, "obfuscation.classification").value, "hardened_or_commercial_obfuscator");
+  assert.notEqual(metric(evidence, "obfuscation.classification").value, "packed_or_encrypted_dex");
+  assert.equal(metric(evidence, "obfuscation.classification").value, "none_or_d8");
+});
+
+test("valid asset helper DEX plus compressed pak/bin assets is not packed_or_encrypted_dex", () => {
+  const compressedBin = gzipSync(highEntropyBytes(4096, 0x55aa55aa));
+  const apk = writeTempApk([
+    { name: "AndroidManifest.xml", data: buildManifest({ extractNativeLibs: true, applicationName: "com.example.App" }), method: "deflated" },
+    {
+      name: "classes.dex",
+      data: buildFullDex({
+        classNames: ["com.example.App", "com.example.MainActivity"],
+        extraStrings: ['~~D8{"min-api":24}'],
+      }),
+      method: "deflated",
+    },
+    {
+      name: "assets/webapk8.dex",
+      data: buildFullDex({ classNames: ["org.chromium.webapk.Helper"] }),
+      method: "deflated",
+    },
+    { name: "assets/resources.pak", data: highEntropyBytes(4096, 0x11111111), method: "stored" },
+    { name: "assets/resources.bin", data: compressedBin, method: "stored" },
+    { name: "lib/arm64-v8a/libdemo.so", data: buildElf({ omitSymtab: true, jniOnLoad: true, exports: ["Java_com_example_Native_ping"] }), method: "stored" },
+  ], { alignStored: true });
+  const evidence = inspectJson(apk);
+  assert.equal(metric(evidence, "dex.asset.count").value, 1);
+  assert.equal(metric(evidence, "obfuscation.assets.high_entropy_count").value, 0);
+  assert.notEqual(metric(evidence, "obfuscation.classification").value, "packed_or_encrypted_dex");
+  assert.equal(metric(evidence, "obfuscation.classification").value, "none_or_d8");
 });

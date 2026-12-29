@@ -304,6 +304,22 @@ const COMMERCIAL_MARKERS = [
   "LIAPP",
 ] as const;
 
+const REDEX_IDENT_RE = /(?:^|[^A-Za-z0-9_])(Redex|redex)(?:[^A-Za-z0-9_]|$)/;
+
+export function redexMarkerIn(raw: string): string | null {
+  if (raw.includes("$redex_init_class")) {
+    return "$redex_init_class";
+  }
+  if (raw.includes("__redex_internal_original_name")) {
+    return "__redex_internal_original_name";
+  }
+  if (raw.includes("Lredex/")) {
+    return "Lredex/";
+  }
+  const ident = REDEX_IDENT_RE.exec(raw);
+  return ident?.[1] ?? null;
+}
+
 export function scanDexCompilerMarkers(strings: string[]): DexCompilerMarkerHit[] {
   const hits: DexCompilerMarkerHit[] = [];
   const seen = new Set<string>();
@@ -335,8 +351,9 @@ export function scanDexCompilerMarkers(strings: string[]): DexCompilerMarkerHit[
     if (raw.includes("ProGuard") || raw.includes("proguard")) {
       push(markerHit("proguard", "ProGuard", raw.slice(0, 240)));
     }
-    if (raw.includes("Redex") || raw.includes("redex")) {
-      push(markerHit("redex", "Redex", raw.slice(0, 240)));
+    const redexMarker = redexMarkerIn(raw);
+    if (redexMarker) {
+      push(markerHit("redex", redexMarker, raw.slice(0, 240)));
     }
     for (const marker of COMMERCIAL_MARKERS) {
       if (raw.includes(marker)) {
@@ -360,7 +377,11 @@ export function scanDexBytesForMarkers(source: ByteSource, maxBytes = 8 * 1024 *
   if (text.includes("~~R8") && r8.length === 0) fakeStrings.push("~~R8");
   if (text.includes("~~D8") && d8.length === 0) fakeStrings.push("~~D8");
   if (text.includes("ProGuard")) fakeStrings.push("ProGuard");
-  if (text.includes("Redex")) fakeStrings.push("Redex");
+  if (text.includes("$redex_init_class")) fakeStrings.push("$redex_init_class");
+  if (text.includes("__redex_internal_original_name")) fakeStrings.push("__redex_internal_original_name");
+  if (text.includes("Lredex/")) fakeStrings.push("Lredex/");
+  const redexIdent = /(?:^|[^A-Za-z0-9_])(Redex|redex)(?:[^A-Za-z0-9_]|$)/.exec(text);
+  if (redexIdent?.[1]) fakeStrings.push(redexIdent[1]);
   for (const marker of COMMERCIAL_MARKERS) {
     if (text.includes(marker)) fakeStrings.push(marker);
   }
