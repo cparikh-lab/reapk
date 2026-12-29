@@ -1,0 +1,45 @@
+{
+  "schema": "reapk.detectors.containers/1.0",
+  "version": "1.0.0",
+  "notes": "Markers are inferred from ZIP names and selected ELF exports. A match never proves that nested native payloads were unpacked or inspected.",
+  "detectors": [
+    {
+      "id": "superpack",
+      "label": "inferred",
+      "markers": [
+        { "kind": "zip_basename", "value": "libsuperpack.so" },
+        { "kind": "zip_basename", "value": "libs.so" },
+        { "kind": "elf_export", "value": "_superpack_archive_start" },
+        { "kind": "elf_export", "value": "_superpack_archive_end" }
+      ]
+    },
+    {
+      "id": "flutter",
+      "label": "inferred",
+      "markers": [
+        { "kind": "zip_basename", "value": "libflutter.so" },
+        { "kind": "zip_basename", "value": "libapp.so" },
+        { "kind": "zip_prefix", "value": "assets/flutter_assets/" }
+      ]
+    },
+    {
+      "id": "react_native_hermes",
+      "label": "inferred",
+      "markers": [
+        { "kind": "zip_basename", "value": "libhermes.so" },
+        { "kind": "zip_basename", "value": "libreactnativejni.so" },
+        { "kind": "zip_basename", "value": "index.android.bundle" },
+        { "kind": "zip_suffix", "value": ".hbc" }
+      ]
+    },
+    {
+      "id": "unity",
+      "label": "inferred",
+      "markers": [
+        { "kind": "zip_basename", "value": "libunity.so" },
+        { "kind": "zip_basename", "value": "libil2cpp.so" },
+        { "kind": "zip_prefix", "value": "assets/bin/Data/" }
+      ]
+    }
+  ]
+}

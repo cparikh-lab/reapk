@@ -1,0 +1,16 @@
+{
+  "schema": "reapk.policy/1.0",
+  "id": "atlas-publication",
+  "version": "1.0.0",
+  "fail_closed": true,
+  "checks": [
+    { "id": "schema_valid", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "provenance_complete", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "hashes_match", "required": true, "fail_on": ["fail", "unknown"] },
+    { "id": "sixteen_kb_readiness", "required": false, "fail_on": [] },
+    { "id": "dex_budget_headroom", "required": false, "fail_on": [] },
+    { "id": "jni_consistency", "required": false, "fail_on": [] },
+    { "id": "native_hygiene", "required": false, "fail_on": [] },
+    { "id": "container_coverage", "required": false, "fail_on": [] }
+  ]
+}

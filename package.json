@@ -1,0 +1,24 @@
+{
+  "name": "reapk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Defensive static structural inspection of Android APKs with Evidence v2 provenance and cross-layer release gates.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -p packages/contract/tsconfig.json && tsc -p packages/cli/tsconfig.json",
+    "typecheck": "tsc --noEmit -p packages/contract/tsconfig.json && tsc --noEmit -p packages/cli/tsconfig.json",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "reapk": "node packages/cli/dist/cli/src/main.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "typescript": "^5.7.3"
+  }
+}

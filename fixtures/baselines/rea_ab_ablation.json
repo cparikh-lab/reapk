@@ -1,0 +1,3139 @@
+{
+  "generated_at": "2026-12-28T15:02:26-08:00",
+  "scope": "Defensive static structural and packaging inspection only. No decompilation, source recovery, or vulnerability discovery.",
+  "baseline": {
+    "path": "/workspace/rea_apk_benchmarks.json",
+    "bytes": 1791603,
+    "sha256": "0c9804bbc05e7d6f4db19732267cc2a21f42430c53846bcb9616410bf000a7c2"
+  },
+  "methodology": {
+    "type": "Output-volume and command-latency ablation using a fixed command bundle. This is not a randomized experiment with independent LLM agents; no agent accuracy, reasoning quality, or LLM latency was measured.",
+    "tokens": "Estimated tokens = stdout bytes / 4, rounded. Not a tokenizer measurement.",
+    "timing": "3 sequential runs per command; median reported. Warm OS page cache after extraction; caches were not dropped. Timing includes process startup and writing stdout to a temporary file.",
+    "extraction": "Library extraction is measured separately and excluded from the primary raw-output total because extraction writes a binary to disk, not agent context.",
+    "environment": "LC_ALL=C. Exact requested commands; combined readelf -S -d --dyn-syms can differ slightly from summing previously recorded separate invocations.",
+    "primary_bundle": "Per APK: unzip -l, combined readelf -S -d --dyn-syms on the baseline flagship arm64 library, strings -n 6 on that library; plus readelf -sW on Brave libimpress_api_jni.so.",
+    "evidence_sizes": "The baseline file stores sizes for individual flagship evidence records but no aggregate total. Aggregate totals here are computed directly from its evidence_v2 records using the same UTF-8 compact JSON serialization.",
+    "skill": "No REA-for-APK SKILL.md was available to measure; 6000 bytes and 1500 tokens are the proposed nominal overhead.",
+    "host": {
+      "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+      "cpus": 8,
+      "readelf": "GNU readelf (GNU Binutils for Debian) 2.44"
+    },
+    "reproduction_script": "/workspace/apk-bench/run_ab_ablation.py",
+    "supplementary_script": "/workspace/apk-bench/run_ab_ablation_wide.py",
+    "temporary_paths": "Commands reference temporary extraction directories that were removed after measurement. The APKs and persistent Signal and WhatsApp extracts remain in /workspace/apk-bench."
+  },
+  "apks": {
+    "telegram": {
+      "apk": "/workspace/apk-bench/Telegram.apk",
+      "release": "versionName 13.4.6 (versionCode 74219) from manifest",
+      "sha256": "aea96bd8cbd9149009215cace1f98665e52b7d46967ca2e1a29e57967a241520",
+      "sha256_matches_baseline": true,
+      "flagship_library": "lib/arm64-v8a/libtmessages.49.so",
+      "extraction": {
+        "lib/arm64-v8a/libtmessages.49.so": {
+          "bytes": 24124632,
+          "wall_clock_s": 0.1409,
+          "sha256": "cd194adb9e4035b41155fe96f6cf44076590b49ef7abaa9b2763bcecde64c58a"
+        }
+      },
+      "raw_commands": {
+        "unzip_l": {
+          "bytes": 325547,
+          "lines": 7380,
+          "est_tokens": 81387,
+          "command": "unzip -l /workspace/apk-bench/Telegram.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "0abad05affd330ca7cbb631305216a426cffd6eb9ec8bb1302edc45928c9c6cd",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0156,
+            0.0156,
+            0.0151
+          ],
+          "wall_clock_median_s": 0.0156
+        },
+        "readelf_sections_dynamic_dynsyms": {
+          "bytes": 70400,
+          "lines": 918,
+          "est_tokens": 17600,
+          "command": "readelf -S -d --dyn-syms /workspace/rea-ab-hsbogxzl/telegram/libtmessages.49.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "827b23b40b967178fb4fa632b431c90f9eb4a9f1d4026f50ec6b408f08bdfce5",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0028,
+            0.0026,
+            0.0026
+          ],
+          "wall_clock_median_s": 0.0026
+        },
+        "strings_n6": {
+          "bytes": 1160137,
+          "lines": 43226,
+          "est_tokens": 290034,
+          "command": "strings -n 6 /workspace/rea-ab-hsbogxzl/telegram/libtmessages.49.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "b81b840274803b1eeb335177d643aaccff0c87eb612b3748fd4416634375e3a5",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.164,
+            0.1623,
+            0.1614
+          ],
+          "wall_clock_median_s": 0.1623
+        }
+      },
+      "raw_total": {
+        "bytes": 1556084,
+        "lines": 51524,
+        "est_tokens": 389021,
+        "wall_clock_median_s": 0.1805
+      },
+      "raw_without_strings": {
+        "bytes": 395947,
+        "lines": 8298,
+        "est_tokens": 98987,
+        "wall_clock_median_s": 0.0182
+      },
+      "baseline_recorded": {
+        "structural_bundle_separate_readelf_invocations": {
+          "lines": 890,
+          "bytes": 89406,
+          "est_tokens_at_4_bytes": 22352
+        },
+        "strings_min6": {
+          "lines": 43226,
+          "bytes": 1160137
+        },
+        "evidence_v2_flagship_record": {
+          "compact_bytes": 2210,
+          "pretty_bytes": 2310,
+          "est_tokens_at_4_bytes_compact": 552
+        }
+      },
+      "evidence_v2": {
+        "flagship_id": "tg-ev-003",
+        "flagship_record_compact": {
+          "bytes": 2210,
+          "lines": 1,
+          "est_tokens": 552
+        },
+        "full_apk_record_count": 3,
+        "full_apk_records_compact": {
+          "bytes": 5182,
+          "lines": 1,
+          "est_tokens": 1296
+        },
+        "sum_of_individual_record_bytes": 5178,
+        "full_apk_records_pretty": {
+          "bytes": 5574,
+          "lines": 66,
+          "est_tokens": 1394
+        }
+      },
+      "ratios": {
+        "raw_total_vs_full_apk_evidence": 300.29,
+        "raw_total_vs_flagship_evidence": 704.11,
+        "raw_without_strings_vs_full_apk_evidence": 76.41,
+        "combined_readelf_vs_flagship_evidence": 31.86,
+        "strings_vs_flagship_evidence": 524.95
+      },
+      "targeted_queries": {
+        "filtered_zip_native_and_dex": {
+          "bytes": 437,
+          "lines": 8,
+          "est_tokens": 109,
+          "command": "unzip -l /workspace/apk-bench/Telegram.apk | grep -E 'lib/arm64-v8a/.*\\.so| classes[0-9]*\\.dex$'",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "689bd342dea7d737d80abc242b15704fcf3dbde55c7257eac9a155bd2714bf6e",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0278,
+            0.0196,
+            0.0299
+          ],
+          "wall_clock_median_s": 0.0278
+        },
+        "readelf_dynamic": {
+          "bytes": 2049,
+          "lines": 37,
+          "est_tokens": 512,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/telegram/libtmessages.49.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "16b2fea163c7e4bc9b7ef706f70e8e5eed91d088c61e4163c16600dc9e69444d",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0011,
+            0.001,
+            0.001
+          ],
+          "wall_clock_median_s": 0.001
+        },
+        "readelf_needed": {
+          "bytes": 703,
+          "lines": 10,
+          "est_tokens": 176,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/telegram/libtmessages.49.so | grep NEEDED",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "a8a430375bd0d4eb24abdc8b7fd2f0958fc046554306f91427ef73361ac889a2",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0023,
+            0.0023,
+            0.0022
+          ],
+          "wall_clock_median_s": 0.0023
+        },
+        "readelf_program_headers_load": {
+          "bytes": 283,
+          "lines": 3,
+          "est_tokens": 71,
+          "command": "readelf -lW /workspace/rea-ab-hsbogxzl/telegram/libtmessages.49.so | grep LOAD",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "c3e0f5cabc373080ba002496b9dd5a3be55865a0cc10e1f6655096ea7a1db6cb",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0022,
+            0.0021,
+            0.0021
+          ],
+          "wall_clock_median_s": 0.0021
+        },
+        "readelf_sections_symtab": {
+          "bytes": 89,
+          "lines": 1,
+          "est_tokens": 22,
+          "command": "readelf -SW /workspace/rea-ab-hsbogxzl/telegram/libtmessages.49.so | grep -E ' \\.(symtab|strtab|dynsym) ' || true",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "a51e75bf3ea9e648d8d08d172bb569ab02cb58f157d32231da7894f8093612e3",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0023,
+            0.0025,
+            0.0022
+          ],
+          "wall_clock_median_s": 0.0023
+        },
+        "dex_headers": {
+          "bytes": 199,
+          "lines": 4,
+          "est_tokens": 50,
+          "command": "python3 -c 'import zipfile,struct,re,json,sys\nz=zipfile.ZipFile(sys.argv[1])\nfor n in z.namelist():\n if re.fullmatch(r'\"'\"'classes[0-9]*\\.dex'\"'\"',n):\n  b=z.open(n).read(112)\n  print(n,b[4:7].decode(),*[struct.unpack_from('\"'\"'<I'\"'\"',b,o)[0] for o in range(56,104,8)])' /workspace/apk-bench/Telegram.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "06006f3596ca4fc1f739bccad21fc5b3c92e77f26834282df6c5b07da8864e3d",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0562,
+            0.0527,
+            0.0523
+          ],
+          "wall_clock_median_s": 0.0527,
+          "columns": [
+            "name",
+            "version",
+            "string_ids",
+            "type_ids",
+            "proto_ids",
+            "field_ids",
+            "method_ids",
+            "class_defs"
+          ],
+          "note": "Supplementary ad-hoc command; excluded from primary bundle."
+        }
+      },
+      "filtered_cli_alternative": {
+        "bytes": 3057,
+        "lines": 53,
+        "est_tokens": 764,
+        "wall_clock_median_s": 0.0859
+      },
+      "verified_structure": {
+        "manifest": {
+          "versionCode": 74219,
+          "versionName": "13.4.6",
+          "compileSdkVersion": 36,
+          "compileSdkVersionCodename": "16",
+          "package": "org.telegram.messenger.web",
+          "platformBuildVersionCode": 36,
+          "platformBuildVersionName": 16,
+          "minSdkVersion": 23,
+          "targetSdkVersion": 36,
+          "extractNativeLibs": true
+        },
+        "abis": {
+          "arm64-v8a": {
+            "count": 4,
+            "uncompressed_bytes": 36615168,
+            "compressed_bytes": 16396211,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "armeabi-v7a": {
+            "count": 4,
+            "uncompressed_bytes": 31245844,
+            "compressed_bytes": 15856265,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86": {
+            "count": 4,
+            "uncompressed_bytes": 45706060,
+            "compressed_bytes": 18970418,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86_64": {
+            "count": 4,
+            "uncompressed_bytes": 41491392,
+            "compressed_bytes": 17883686,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 155058464,
+        "native_all_abis_compressed_bytes": 69106580,
+        "arm64_uncompressed_bytes": 36615168,
+        "all_abi_to_arm64_ratio": 4.23,
+        "flagship_pt_load": [
+          {
+            "offset": 0,
+            "vaddr": 0,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 23457472,
+            "vaddr": 23473856,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 24101088,
+            "vaddr": 24133856,
+            "align": 16384,
+            "compatible_16kb": true
+          }
+        ],
+        "root_dex": [
+          {
+            "name": "classes.dex",
+            "version": "035",
+            "string_ids": 57325,
+            "type_ids": 15673,
+            "proto_ids": 14286,
+            "field_ids": 44445,
+            "method_ids": 62982,
+            "class_defs": 11447
+          },
+          {
+            "name": "classes2.dex",
+            "version": "035",
+            "string_ids": 34048,
+            "type_ids": 13289,
+            "proto_ids": 12836,
+            "field_ids": 65535,
+            "method_ids": 61585,
+            "class_defs": 8391
+          },
+          {
+            "name": "classes3.dex",
+            "version": "035",
+            "string_ids": 17089,
+            "type_ids": 4662,
+            "proto_ids": 5485,
+            "field_ids": 15180,
+            "method_ids": 18279,
+            "class_defs": 1962
+          },
+          {
+            "name": "classes4.dex",
+            "version": "035",
+            "string_ids": 2215,
+            "type_ids": 795,
+            "proto_ids": 1100,
+            "field_ids": 1115,
+            "method_ids": 5334,
+            "class_defs": 585
+          }
+        ],
+        "embedded_dex": [],
+        "native_entries": [
+          {
+            "path": "lib/arm64-v8a/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 7112,
+            "compressed_bytes": 2630,
+            "compression": "deflated",
+            "data_offset": 13660000,
+            "data_offset_mod_16384": 12128
+          },
+          {
+            "path": "lib/arm64-v8a/liblanguage_id_l2c_jni.so",
+            "uncompressed_bytes": 1019552,
+            "compressed_bytes": 437553,
+            "compression": "deflated",
+            "data_offset": 13662699,
+            "data_offset_mod_16384": 14827
+          },
+          {
+            "path": "lib/arm64-v8a/libtmessages.49.so",
+            "uncompressed_bytes": 24124632,
+            "compressed_bytes": 11230583,
+            "compression": "deflated",
+            "data_offset": 14100314,
+            "data_offset_mod_16384": 10074
+          },
+          {
+            "path": "lib/arm64-v8a/libtwidget.so",
+            "uncompressed_bytes": 11463872,
+            "compressed_bytes": 4725445,
+            "compression": "deflated",
+            "data_offset": 25330954,
+            "data_offset_mod_16384": 1290
+          },
+          {
+            "path": "lib/armeabi-v7a/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 4416,
+            "compressed_bytes": 2033,
+            "compression": "deflated",
+            "data_offset": 30056475,
+            "data_offset_mod_16384": 8219
+          },
+          {
+            "path": "lib/armeabi-v7a/liblanguage_id_l2c_jni.so",
+            "uncompressed_bytes": 609628,
+            "compressed_bytes": 348147,
+            "compression": "deflated",
+            "data_offset": 30058579,
+            "data_offset_mod_16384": 10323
+          },
+          {
+            "path": "lib/armeabi-v7a/libtmessages.49.so",
+            "uncompressed_bytes": 20496288,
+            "compressed_bytes": 10450177,
+            "compression": "deflated",
+            "data_offset": 30406790,
+            "data_offset_mod_16384": 14470
+          },
+          {
+            "path": "lib/armeabi-v7a/libtwidget.so",
+            "uncompressed_bytes": 10135512,
+            "compressed_bytes": 5055908,
+            "compression": "deflated",
+            "data_offset": 40857026,
+            "data_offset_mod_16384": 11714
+          },
+          {
+            "path": "lib/x86/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 5148,
+            "compressed_bytes": 2330,
+            "compression": "deflated",
+            "data_offset": 45913002,
+            "data_offset_mod_16384": 5034
+          },
+          {
+            "path": "lib/x86/liblanguage_id_l2c_jni.so",
+            "uncompressed_bytes": 1359344,
+            "compressed_bytes": 575625,
+            "compression": "deflated",
+            "data_offset": 45915395,
+            "data_offset_mod_16384": 7427
+          },
+          {
+            "path": "lib/x86/libtmessages.49.so",
+            "uncompressed_bytes": 27914568,
+            "compressed_bytes": 12277844,
+            "compression": "deflated",
+            "data_offset": 46491076,
+            "data_offset_mod_16384": 9668
+          },
+          {
+            "path": "lib/x86/libtwidget.so",
+            "uncompressed_bytes": 16427000,
+            "compressed_bytes": 6114619,
+            "compression": "deflated",
+            "data_offset": 58768971,
+            "data_offset_mod_16384": 15947
+          },
+          {
+            "path": "lib/x86_64/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 6224,
+            "compressed_bytes": 2320,
+            "compression": "deflated",
+            "data_offset": 64883661,
+            "data_offset_mod_16384": 3021
+          },
+          {
+            "path": "lib/x86_64/liblanguage_id_l2c_jni.so",
+            "uncompressed_bytes": 1324480,
+            "compressed_bytes": 569369,
+            "compression": "deflated",
+            "data_offset": 64886047,
+            "data_offset_mod_16384": 5407
+          },
+          {
+            "path": "lib/x86_64/libtmessages.49.so",
+            "uncompressed_bytes": 27264920,
+            "compressed_bytes": 12078917,
+            "compression": "deflated",
+            "data_offset": 65455475,
+            "data_offset_mod_16384": 1395
+          },
+          {
+            "path": "lib/x86_64/libtwidget.so",
+            "uncompressed_bytes": 12895768,
+            "compressed_bytes": 5233080,
+            "compression": "deflated",
+            "data_offset": 77534446,
+            "data_offset_mod_16384": 5358
+          }
+        ]
+      }
+    },
+    "brave": {
+      "apk": "/workspace/apk-bench/BraveMonoarm64.apk",
+      "release": "GitHub release v1.101.68 (Chromium 159.0.8154.113), published 2026-12-21 18:38 PT",
+      "sha256": "2fb9ecfc5d74da03ca4cb0e6ef63541eed9e192c2babc43e144a5027de095143",
+      "sha256_matches_baseline": true,
+      "flagship_library": "lib/arm64-v8a/libchrome.so",
+      "extraction": {
+        "lib/arm64-v8a/libchrome.so": {
+          "bytes": 227347016,
+          "wall_clock_s": 0.1782,
+          "sha256": "7b5e575f16421e2880e4a731e526ca6d0ea717808d7703fc04a12d5113126d2f"
+        },
+        "lib/arm64-v8a/libimpress_api_jni.so": {
+          "bytes": 18641032,
+          "wall_clock_s": 0.016,
+          "sha256": "694d44f066f1f8d2b5424e499756ec49bc51b4d763ae5107d37c2d3c09e7484b"
+        }
+      },
+      "raw_commands": {
+        "unzip_l": {
+          "bytes": 245273,
+          "lines": 5397,
+          "est_tokens": 61318,
+          "command": "unzip -l /workspace/apk-bench/BraveMonoarm64.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "1ee473e7625e72905c08d97ee23c9b04c55fd7af8cc600c6defa59a9c142cd51",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0118,
+            0.0116,
+            0.0115
+          ],
+          "wall_clock_median_s": 0.0116
+        },
+        "readelf_sections_dynamic_dynsyms": {
+          "bytes": 89944,
+          "lines": 1190,
+          "est_tokens": 22486,
+          "command": "readelf -S -d --dyn-syms /workspace/rea-ab-hsbogxzl/brave/libchrome.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "faccdcc99da662dc84636d17e169a9535b9952a8c61a46c4910a0a09b2c41d52",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0043,
+            0.0044,
+            0.0043
+          ],
+          "wall_clock_median_s": 0.0043
+        },
+        "strings_n6": {
+          "bytes": 9200540,
+          "lines": 326057,
+          "est_tokens": 2300135,
+          "command": "strings -n 6 /workspace/rea-ab-hsbogxzl/brave/libchrome.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "f5fd83ba7e8fabd6154605222dd2fc023d7c5be7b38a14a9529d2ae6f8fdf085",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            1.5461,
+            1.5167,
+            1.5095
+          ],
+          "wall_clock_median_s": 1.5167
+        },
+        "readelf_sW_libimpress_api_jni": {
+          "bytes": 11705597,
+          "lines": 95615,
+          "est_tokens": 2926399,
+          "command": "readelf -sW /workspace/rea-ab-hsbogxzl/brave/libimpress_api_jni.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "db3540b554068abe7460253b0b74b87d01d63c42256166f2ae8ede93c335b762",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0697,
+            0.0677,
+            0.0663
+          ],
+          "wall_clock_median_s": 0.0677
+        }
+      },
+      "raw_total": {
+        "bytes": 21241354,
+        "lines": 428259,
+        "est_tokens": 5310338,
+        "wall_clock_median_s": 1.6003
+      },
+      "raw_without_strings": {
+        "bytes": 12040814,
+        "lines": 102202,
+        "est_tokens": 3010204,
+        "wall_clock_median_s": 0.0836
+      },
+      "baseline_recorded": {
+        "structural_bundle_separate_readelf_invocations": {
+          "lines": 1154,
+          "bytes": 91168,
+          "est_tokens_at_4_bytes": 22792
+        },
+        "strings_min6": {
+          "lines": 326057,
+          "bytes": 9200540
+        },
+        "evidence_v2_flagship_record": {
+          "compact_bytes": 1925,
+          "pretty_bytes": 2025,
+          "est_tokens_at_4_bytes_compact": 481
+        }
+      },
+      "evidence_v2": {
+        "flagship_id": "br-ev-002",
+        "flagship_record_compact": {
+          "bytes": 1925,
+          "lines": 1,
+          "est_tokens": 481
+        },
+        "full_apk_record_count": 3,
+        "full_apk_records_compact": {
+          "bytes": 5393,
+          "lines": 1,
+          "est_tokens": 1348
+        },
+        "sum_of_individual_record_bytes": 5389,
+        "full_apk_records_pretty": {
+          "bytes": 5792,
+          "lines": 67,
+          "est_tokens": 1448
+        }
+      },
+      "ratios": {
+        "raw_total_vs_full_apk_evidence": 3938.69,
+        "raw_total_vs_flagship_evidence": 11034.47,
+        "raw_without_strings_vs_full_apk_evidence": 2232.67,
+        "combined_readelf_vs_flagship_evidence": 46.72,
+        "strings_vs_flagship_evidence": 4779.5
+      },
+      "targeted_queries": {
+        "filtered_zip_native_and_dex": {
+          "bytes": 697,
+          "lines": 11,
+          "est_tokens": 174,
+          "command": "unzip -l /workspace/apk-bench/BraveMonoarm64.apk | grep -E 'lib/arm64-v8a/.*\\.so| classes[0-9]*\\.dex$'",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "cd77d55a385fe8ea226743677a0cd6121c59eb9f15da66f016242f36a4ccef7d",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0205,
+            0.0168,
+            0.0223
+          ],
+          "wall_clock_median_s": 0.0205
+        },
+        "readelf_dynamic": {
+          "bytes": 2330,
+          "lines": 40,
+          "est_tokens": 582,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/brave/libchrome.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "c1a2a888837e99ade83ec68ce775c746162018f6c8dc19a0c0a080efa2450063",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0013,
+            0.0011,
+            0.001
+          ],
+          "wall_clock_median_s": 0.0011
+        },
+        "readelf_needed": {
+          "bytes": 712,
+          "lines": 10,
+          "est_tokens": 178,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/brave/libchrome.so | grep NEEDED",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "f70a3fb44ca8c8c5c0d5b0d2d3cface8608bc6f512c19f47e556ce3d76c714f8",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0022,
+            0.0021,
+            0.002
+          ],
+          "wall_clock_median_s": 0.0021
+        },
+        "readelf_program_headers_load": {
+          "bytes": 284,
+          "lines": 3,
+          "est_tokens": 71,
+          "command": "readelf -lW /workspace/rea-ab-hsbogxzl/brave/libchrome.so | grep LOAD",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "b97fe420a9f7e075a449a0a6aaacb7d14779a35d37a45125209426105ff63763",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0025,
+            0.0024,
+            0.0021
+          ],
+          "wall_clock_median_s": 0.0024
+        },
+        "readelf_sections_symtab": {
+          "bytes": 89,
+          "lines": 1,
+          "est_tokens": 22,
+          "command": "readelf -SW /workspace/rea-ab-hsbogxzl/brave/libchrome.so | grep -E ' \\.(symtab|strtab|dynsym) ' || true",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "96e60ae511cdbbc24c03e9851467ed5e09f22f6fd894a3291cb62d81afd0eeba",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0022,
+            0.0022,
+            0.0022
+          ],
+          "wall_clock_median_s": 0.0022
+        },
+        "dex_headers": {
+          "bytes": 104,
+          "lines": 2,
+          "est_tokens": 26,
+          "command": "python3 -c 'import zipfile,struct,re,json,sys\nz=zipfile.ZipFile(sys.argv[1])\nfor n in z.namelist():\n if re.fullmatch(r'\"'\"'classes[0-9]*\\.dex'\"'\"',n):\n  b=z.open(n).read(112)\n  print(n,b[4:7].decode(),*[struct.unpack_from('\"'\"'<I'\"'\"',b,o)[0] for o in range(56,104,8)])' /workspace/apk-bench/BraveMonoarm64.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "8f95fa17a59c758cc19bde454bd41ed59894c061236022db139255c6304cf4a8",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0471,
+            0.0472,
+            0.045
+          ],
+          "wall_clock_median_s": 0.0471,
+          "columns": [
+            "name",
+            "version",
+            "string_ids",
+            "type_ids",
+            "proto_ids",
+            "field_ids",
+            "method_ids",
+            "class_defs"
+          ],
+          "note": "Supplementary ad-hoc command; excluded from primary bundle."
+        }
+      },
+      "filtered_cli_alternative": {
+        "bytes": 3504,
+        "lines": 57,
+        "est_tokens": 876,
+        "wall_clock_median_s": 0.0733
+      },
+      "verified_structure": {
+        "manifest": {
+          "versionCode": 430106804,
+          "versionName": "1.101.68",
+          "compileSdkVersion": 37,
+          "compileSdkVersionCodename": "17",
+          "package": "com.brave.browser",
+          "platformBuildVersionCode": 37,
+          "platformBuildVersionName": 17,
+          "minSdkVersion": 29,
+          "targetSdkVersion": 37,
+          "extractNativeLibs": false
+        },
+        "abis": {
+          "arm64-v8a": {
+            "count": 9,
+            "uncompressed_bytes": 250800464,
+            "compressed_bytes": 250800464,
+            "stored": 9,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 9
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 250800464,
+        "native_all_abis_compressed_bytes": 250800464,
+        "arm64_uncompressed_bytes": 250800464,
+        "all_abi_to_arm64_ratio": 1.0,
+        "flagship_pt_load": [
+          {
+            "offset": 0,
+            "vaddr": 0,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 221972416,
+            "vaddr": 221988800,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 226410496,
+            "vaddr": 226410496,
+            "align": 65536,
+            "compatible_16kb": true
+          }
+        ],
+        "root_dex": [
+          {
+            "name": "classes.dex",
+            "version": "039",
+            "string_ids": 49536,
+            "type_ids": 20709,
+            "proto_ids": 12870,
+            "field_ids": 50423,
+            "method_ids": 63801,
+            "class_defs": 17013
+          },
+          {
+            "name": "classes2.dex",
+            "version": "039",
+            "string_ids": 32009,
+            "type_ids": 13944,
+            "proto_ids": 8091,
+            "field_ids": 35620,
+            "method_ids": 39065,
+            "class_defs": 10694
+          }
+        ],
+        "embedded_dex": [
+          {
+            "name": "assets/webapk8.dex",
+            "version": "039",
+            "string_ids": 184,
+            "type_ids": 66,
+            "proto_ids": 40,
+            "field_ids": 30,
+            "method_ids": 105,
+            "class_defs": 28
+          }
+        ],
+        "native_entries": [
+          {
+            "path": "lib/arm64-v8a/libchrome.so",
+            "uncompressed_bytes": 227347016,
+            "compressed_bytes": 227347016,
+            "compression": "stored",
+            "data_offset": 71467008,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libchromium_android_linker.so",
+            "uncompressed_bytes": 16144,
+            "compressed_bytes": 16144,
+            "compression": "stored",
+            "data_offset": 298827776,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libcrashpad_handler_trampoline.so",
+            "uncompressed_bytes": 6128,
+            "compressed_bytes": 6128,
+            "compression": "stored",
+            "data_offset": 298844160,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libwg-go.so",
+            "uncompressed_bytes": 3366160,
+            "compressed_bytes": 3366160,
+            "compression": "stored",
+            "data_offset": 298860544,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libimpress_api_jni.so",
+            "uncompressed_bytes": 18641032,
+            "compressed_bytes": 18641032,
+            "compression": "stored",
+            "data_offset": 302235648,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libandroidx.xr.arcore.openxr.so",
+            "uncompressed_bytes": 695448,
+            "compressed_bytes": 695448,
+            "compression": "stored",
+            "data_offset": 320880640,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libandroidx.xr.runtime.openxr.so",
+            "uncompressed_bytes": 559672,
+            "compressed_bytes": 559672,
+            "compression": "stored",
+            "data_offset": 321585152,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libarcore_sdk_c.so",
+            "uncompressed_bytes": 68056,
+            "compressed_bytes": 68056,
+            "compression": "stored",
+            "data_offset": 322158592,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libarcore_sdk_jni.so",
+            "uncompressed_bytes": 100808,
+            "compressed_bytes": 100808,
+            "compression": "stored",
+            "data_offset": 322240512,
+            "data_offset_mod_16384": 0
+          }
+        ]
+      }
+    },
+    "whatsapp": {
+      "apk": "/workspace/apk-bench/whatsapp.apk",
+      "release": "versionName 2.27.1.71 (versionCode 270107149) from manifest",
+      "sha256": "66967b0d9bf6a065c1f095d29fac5da1010feda81740db9578f0ea7e3c260892",
+      "sha256_matches_baseline": true,
+      "flagship_library": "lib/arm64-v8a/libs.so",
+      "extraction": {
+        "lib/arm64-v8a/libs.so": {
+          "bytes": 15338408,
+          "wall_clock_s": 0.0125,
+          "sha256": "7f5eb9f37010a29730212d0e2a24aa6f52dd617f9a6df8987dde3870f29acc0e"
+        }
+      },
+      "raw_commands": {
+        "unzip_l": {
+          "bytes": 746586,
+          "lines": 17453,
+          "est_tokens": 186646,
+          "command": "unzip -l /workspace/apk-bench/whatsapp.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "7864953fd9d38ca56c883c9f1908896085b8c499d5c8eca5364ae990ed85e8c1",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0342,
+            0.0338,
+            0.034
+          ],
+          "wall_clock_median_s": 0.034
+        },
+        "readelf_sections_dynamic_dynsyms": {
+          "bytes": 3249,
+          "lines": 56,
+          "est_tokens": 812,
+          "command": "readelf -S -d --dyn-syms /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "4f922be210bd34f0eac8e5550350b46d0b31e91f097eeabf3af87b68a1c3c85e",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0011,
+            0.0011,
+            0.001
+          ],
+          "wall_clock_median_s": 0.0011
+        },
+        "strings_n6": {
+          "bytes": 204564,
+          "lines": 26741,
+          "est_tokens": 51141,
+          "command": "strings -n 6 /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "8138a1741877356db7def0c0102d3fd3be02325dc3a4808d134831b4f10cb80b",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.1342,
+            0.1366,
+            0.1337
+          ],
+          "wall_clock_median_s": 0.1342
+        }
+      },
+      "raw_total": {
+        "bytes": 954399,
+        "lines": 44250,
+        "est_tokens": 238600,
+        "wall_clock_median_s": 0.1693
+      },
+      "raw_without_strings": {
+        "bytes": 749835,
+        "lines": 17509,
+        "est_tokens": 187459,
+        "wall_clock_median_s": 0.0351
+      },
+      "baseline_recorded": {
+        "structural_bundle_separate_readelf_invocations": {
+          "lines": 42,
+          "bytes": 2613,
+          "est_tokens_at_4_bytes": 653
+        },
+        "strings_min6": {
+          "lines": 26741,
+          "bytes": 204564
+        },
+        "evidence_v2_flagship_record": {
+          "compact_bytes": 1274,
+          "pretty_bytes": 1374,
+          "est_tokens_at_4_bytes_compact": 318
+        }
+      },
+      "evidence_v2": {
+        "flagship_id": "wa-ev-003",
+        "flagship_record_compact": {
+          "bytes": 1274,
+          "lines": 1,
+          "est_tokens": 318
+        },
+        "full_apk_record_count": 5,
+        "full_apk_records_compact": {
+          "bytes": 9691,
+          "lines": 1,
+          "est_tokens": 2423
+        },
+        "sum_of_individual_record_bytes": 9685,
+        "full_apk_records_pretty": {
+          "bytes": 10472,
+          "lines": 127,
+          "est_tokens": 2618
+        }
+      },
+      "ratios": {
+        "raw_total_vs_full_apk_evidence": 98.48,
+        "raw_total_vs_flagship_evidence": 749.14,
+        "raw_without_strings_vs_full_apk_evidence": 77.37,
+        "combined_readelf_vs_flagship_evidence": 2.55,
+        "strings_vs_flagship_evidence": 160.57
+      },
+      "targeted_queries": {
+        "filtered_zip_native_and_dex": {
+          "bytes": 941,
+          "lines": 20,
+          "est_tokens": 235,
+          "command": "unzip -l /workspace/apk-bench/whatsapp.apk | grep -E 'lib/arm64-v8a/.*\\.so| classes[0-9]*\\.dex$'",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "ecbe7b57c459400641f9e01df574ca8d0c2bd4b7b27952f7adcb5823a60323d5",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0427,
+            0.0412,
+            0.0402
+          ],
+          "wall_clock_median_s": 0.0412
+        },
+        "readelf_dynamic": {
+          "bytes": 618,
+          "lines": 13,
+          "est_tokens": 154,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "0c2d1661051bda44996f63467dc204dd623c6684e3153e289043b2bd9304477c",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.001,
+            0.0011,
+            0.0009
+          ],
+          "wall_clock_median_s": 0.001
+        },
+        "readelf_needed": {
+          "bytes": 0,
+          "lines": 0,
+          "est_tokens": 0,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/whatsapp/libs.so | grep NEEDED",
+          "exit_code": 1,
+          "stderr": "",
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0021,
+            0.002,
+            0.0019
+          ],
+          "wall_clock_median_s": 0.002,
+          "note": "Expected grep exit code 1: libs.so has no DT_NEEDED entries. Empty output is not evidence that WhatsApp as a whole has no native dependencies."
+        },
+        "readelf_program_headers_load": {
+          "bytes": 279,
+          "lines": 3,
+          "est_tokens": 70,
+          "command": "readelf -lW /workspace/rea-ab-hsbogxzl/whatsapp/libs.so | grep LOAD",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "62d89c82060cb90c8c6918c86a1d668e131afdd59bd46a3625fa50c34d61fb72",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0021,
+            0.002,
+            0.0021
+          ],
+          "wall_clock_median_s": 0.0021
+        },
+        "readelf_sections_symtab": {
+          "bytes": 267,
+          "lines": 3,
+          "est_tokens": 67,
+          "command": "readelf -SW /workspace/rea-ab-hsbogxzl/whatsapp/libs.so | grep -E ' \\.(symtab|strtab|dynsym) ' || true",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "3010db55ee1b8f56fe342ce2b7e0e6ce81f2c6eae46f87d7af78f51972131b55",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0021,
+            0.002,
+            0.002
+          ],
+          "wall_clock_median_s": 0.002
+        },
+        "dex_headers": {
+          "bytes": 836,
+          "lines": 16,
+          "est_tokens": 209,
+          "command": "python3 -c 'import zipfile,struct,re,json,sys\nz=zipfile.ZipFile(sys.argv[1])\nfor n in z.namelist():\n if re.fullmatch(r'\"'\"'classes[0-9]*\\.dex'\"'\"',n):\n  b=z.open(n).read(112)\n  print(n,b[4:7].decode(),*[struct.unpack_from('\"'\"'<I'\"'\"',b,o)[0] for o in range(56,104,8)])' /workspace/apk-bench/whatsapp.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "4429af5f8566c7e47baf1b4124822d5fa3134e5ceff0356c6cb1114a89078c72",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0877,
+            0.0964,
+            0.088
+          ],
+          "wall_clock_median_s": 0.088,
+          "columns": [
+            "name",
+            "version",
+            "string_ids",
+            "type_ids",
+            "proto_ids",
+            "field_ids",
+            "method_ids",
+            "class_defs"
+          ],
+          "note": "Supplementary ad-hoc command; excluded from primary bundle."
+        }
+      },
+      "filtered_cli_alternative": {
+        "bytes": 2941,
+        "lines": 55,
+        "est_tokens": 735,
+        "wall_clock_median_s": 0.1343
+      },
+      "verified_structure": {
+        "manifest": {
+          "versionCode": 270107149,
+          "versionName": "2.27.1.71",
+          "compileSdkVersion": 37,
+          "compileSdkVersionCodename": "17",
+          "package": "com.whatsapp",
+          "platformBuildVersionCode": 37,
+          "platformBuildVersionName": 17,
+          "minSdkVersion": 23,
+          "targetSdkVersion": 37,
+          "extractNativeLibs": false
+        },
+        "abis": {
+          "arm64-v8a": {
+            "count": 4,
+            "uncompressed_bytes": 16698848,
+            "compressed_bytes": 16698848,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          },
+          "armeabi-v7a": {
+            "count": 4,
+            "uncompressed_bytes": 15317732,
+            "compressed_bytes": 15317732,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          },
+          "x86": {
+            "count": 4,
+            "uncompressed_bytes": 19338080,
+            "compressed_bytes": 19338080,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          },
+          "x86_64": {
+            "count": 4,
+            "uncompressed_bytes": 17944592,
+            "compressed_bytes": 17944592,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 69299252,
+        "native_all_abis_compressed_bytes": 69299252,
+        "arm64_uncompressed_bytes": 16698848,
+        "all_abi_to_arm64_ratio": 4.15,
+        "flagship_pt_load": [
+          {
+            "offset": 0,
+            "vaddr": 0,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 816,
+            "vaddr": 17200,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 976,
+            "vaddr": 33744,
+            "align": 16384,
+            "compatible_16kb": true
+          }
+        ],
+        "root_dex": [
+          {
+            "name": "classes.dex",
+            "version": "035",
+            "string_ids": 74931,
+            "type_ids": 18343,
+            "proto_ids": 16854,
+            "field_ids": 45762,
+            "method_ids": 56552,
+            "class_defs": 6606
+          },
+          {
+            "name": "classes10.dex",
+            "version": "035",
+            "string_ids": 49518,
+            "type_ids": 15081,
+            "proto_ids": 12691,
+            "field_ids": 40485,
+            "method_ids": 44211,
+            "class_defs": 9512
+          },
+          {
+            "name": "classes11.dex",
+            "version": "035",
+            "string_ids": 51077,
+            "type_ids": 16582,
+            "proto_ids": 15549,
+            "field_ids": 47389,
+            "method_ids": 52256,
+            "class_defs": 8950
+          },
+          {
+            "name": "classes12.dex",
+            "version": "035",
+            "string_ids": 69787,
+            "type_ids": 19073,
+            "proto_ids": 14332,
+            "field_ids": 46508,
+            "method_ids": 55376,
+            "class_defs": 13050
+          },
+          {
+            "name": "classes13.dex",
+            "version": "035",
+            "string_ids": 45728,
+            "type_ids": 16008,
+            "proto_ids": 14434,
+            "field_ids": 43877,
+            "method_ids": 50745,
+            "class_defs": 9200
+          },
+          {
+            "name": "classes14.dex",
+            "version": "035",
+            "string_ids": 63928,
+            "type_ids": 16699,
+            "proto_ids": 14966,
+            "field_ids": 44795,
+            "method_ids": 54667,
+            "class_defs": 11532
+          },
+          {
+            "name": "classes15.dex",
+            "version": "035",
+            "string_ids": 59415,
+            "type_ids": 18603,
+            "proto_ids": 17028,
+            "field_ids": 54085,
+            "method_ids": 57574,
+            "class_defs": 11175
+          },
+          {
+            "name": "classes16.dex",
+            "version": "035",
+            "string_ids": 41339,
+            "type_ids": 9317,
+            "proto_ids": 8332,
+            "field_ids": 27398,
+            "method_ids": 28961,
+            "class_defs": 5821
+          },
+          {
+            "name": "classes2.dex",
+            "version": "035",
+            "string_ids": 21682,
+            "type_ids": 7200,
+            "proto_ids": 6094,
+            "field_ids": 13361,
+            "method_ids": 17089,
+            "class_defs": 2189
+          },
+          {
+            "name": "classes3.dex",
+            "version": "035",
+            "string_ids": 28855,
+            "type_ids": 10665,
+            "proto_ids": 8334,
+            "field_ids": 26211,
+            "method_ids": 29982,
+            "class_defs": 5757
+          },
+          {
+            "name": "classes4.dex",
+            "version": "035",
+            "string_ids": 31252,
+            "type_ids": 12199,
+            "proto_ids": 9877,
+            "field_ids": 31888,
+            "method_ids": 35729,
+            "class_defs": 6372
+          },
+          {
+            "name": "classes5.dex",
+            "version": "035",
+            "string_ids": 37075,
+            "type_ids": 12743,
+            "proto_ids": 11230,
+            "field_ids": 33533,
+            "method_ids": 40071,
+            "class_defs": 7636
+          },
+          {
+            "name": "classes6.dex",
+            "version": "035",
+            "string_ids": 50142,
+            "type_ids": 16480,
+            "proto_ids": 12535,
+            "field_ids": 39722,
+            "method_ids": 49097,
+            "class_defs": 11633
+          },
+          {
+            "name": "classes7.dex",
+            "version": "035",
+            "string_ids": 37305,
+            "type_ids": 14164,
+            "proto_ids": 11397,
+            "field_ids": 34239,
+            "method_ids": 40158,
+            "class_defs": 8613
+          },
+          {
+            "name": "classes8.dex",
+            "version": "035",
+            "string_ids": 55368,
+            "type_ids": 15680,
+            "proto_ids": 13787,
+            "field_ids": 44559,
+            "method_ids": 48325,
+            "class_defs": 9374
+          },
+          {
+            "name": "classes9.dex",
+            "version": "035",
+            "string_ids": 46974,
+            "type_ids": 15213,
+            "proto_ids": 13051,
+            "field_ids": 43513,
+            "method_ids": 45510,
+            "class_defs": 9222
+          }
+        ],
+        "embedded_dex": [],
+        "native_entries": [
+          {
+            "path": "lib/arm64-v8a/libSecureComponent.so",
+            "uncompressed_bytes": 1128016,
+            "compressed_bytes": 1128016,
+            "compression": "stored",
+            "data_offset": 72908800,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libs.so",
+            "uncompressed_bytes": 15338408,
+            "compressed_bytes": 15338408,
+            "compression": "stored",
+            "data_offset": 74039296,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libsuperpack.so",
+            "uncompressed_bytes": 220920,
+            "compressed_bytes": 220920,
+            "compression": "stored",
+            "data_offset": 89391104,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/arm64-v8a/libunwindstack_binary.so",
+            "uncompressed_bytes": 11504,
+            "compressed_bytes": 11504,
+            "compression": "stored",
+            "data_offset": 89620480,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/armeabi-v7a/libSecureComponent.so",
+            "uncompressed_bytes": 735344,
+            "compressed_bytes": 735344,
+            "compression": "stored",
+            "data_offset": 89636864,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/armeabi-v7a/libs.so",
+            "uncompressed_bytes": 14455652,
+            "compressed_bytes": 14455652,
+            "compression": "stored",
+            "data_offset": 90374144,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/armeabi-v7a/libsuperpack.so",
+            "uncompressed_bytes": 118824,
+            "compressed_bytes": 118824,
+            "compression": "stored",
+            "data_offset": 104841216,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/armeabi-v7a/libunwindstack_binary.so",
+            "uncompressed_bytes": 7912,
+            "compressed_bytes": 7912,
+            "compression": "stored",
+            "data_offset": 104972288,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86/libSecureComponent.so",
+            "uncompressed_bytes": 1095580,
+            "compressed_bytes": 1095580,
+            "compression": "stored",
+            "data_offset": 104988672,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86/libs.so",
+            "uncompressed_bytes": 18042268,
+            "compressed_bytes": 18042268,
+            "compression": "stored",
+            "data_offset": 106086400,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86/libsuperpack.so",
+            "uncompressed_bytes": 190956,
+            "compressed_bytes": 190956,
+            "compression": "stored",
+            "data_offset": 124141568,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86/libunwindstack_binary.so",
+            "uncompressed_bytes": 9276,
+            "compressed_bytes": 9276,
+            "compression": "stored",
+            "data_offset": 124338176,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86_64/libSecureComponent.so",
+            "uncompressed_bytes": 1104056,
+            "compressed_bytes": 1104056,
+            "compression": "stored",
+            "data_offset": 124354560,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86_64/libs.so",
+            "uncompressed_bytes": 16595176,
+            "compressed_bytes": 16595176,
+            "compression": "stored",
+            "data_offset": 125468672,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86_64/libsuperpack.so",
+            "uncompressed_bytes": 234664,
+            "compressed_bytes": 234664,
+            "compression": "stored",
+            "data_offset": 142065664,
+            "data_offset_mod_16384": 0
+          },
+          {
+            "path": "lib/x86_64/libunwindstack_binary.so",
+            "uncompressed_bytes": 10696,
+            "compressed_bytes": 10696,
+            "compression": "stored",
+            "data_offset": 142311424,
+            "data_offset_mod_16384": 0
+          }
+        ]
+      }
+    },
+    "signal": {
+      "apk": "/workspace/apk-bench/signal.apk",
+      "release": "versionName 8.39.5 (versionCode 179701) from manifest",
+      "sha256": "2a5d2bc8941fbb55cdaad9b38bb84fd6c6c86de1941c1ebf0f0ad6769d67117b",
+      "sha256_matches_baseline": true,
+      "flagship_library": "lib/arm64-v8a/libsignal_jni.so",
+      "extraction": {
+        "lib/arm64-v8a/libsignal_jni.so": {
+          "bytes": 10130600,
+          "wall_clock_s": 0.0617,
+          "sha256": "2dbe900920fc0dc48b5ed80e4e2b5f91a48d83675c7e97baf807faeb732e5e73"
+        }
+      },
+      "raw_commands": {
+        "unzip_l": {
+          "bytes": 208764,
+          "lines": 3897,
+          "est_tokens": 52191,
+          "command": "unzip -l /workspace/apk-bench/signal.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "587e5b09b5e70b02e88a070fedb12f66c35e7bf2df4f2f6428eb00bf1750a99b",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0094,
+            0.009,
+            0.0089
+          ],
+          "wall_clock_median_s": 0.009
+        },
+        "readelf_sections_dynamic_dynsyms": {
+          "bytes": 71904,
+          "lines": 920,
+          "est_tokens": 17976,
+          "command": "readelf -S -d --dyn-syms /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "7677266fb18c3bcc64cb2c6247d829e532f3c683ca526a7b0c46d59b4ea425f5",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0026,
+            0.0027,
+            0.0027
+          ],
+          "wall_clock_median_s": 0.0027
+        },
+        "strings_n6": {
+          "bytes": 438610,
+          "lines": 9767,
+          "est_tokens": 109652,
+          "command": "strings -n 6 /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "0b1dbd6e99fb5df9655c97d44a66ce29a1613e8ed6d33e82fb62a3b59459dbe7",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0687,
+            0.0685,
+            0.0676
+          ],
+          "wall_clock_median_s": 0.0685
+        }
+      },
+      "raw_total": {
+        "bytes": 719278,
+        "lines": 14584,
+        "est_tokens": 179820,
+        "wall_clock_median_s": 0.0802
+      },
+      "raw_without_strings": {
+        "bytes": 280668,
+        "lines": 4817,
+        "est_tokens": 70167,
+        "wall_clock_median_s": 0.0117
+      },
+      "baseline_recorded": {
+        "structural_bundle_separate_readelf_invocations": {
+          "lines": 892,
+          "bytes": 110697,
+          "est_tokens_at_4_bytes": 27674
+        },
+        "strings_min6": {
+          "lines": 9767,
+          "bytes": 438610
+        },
+        "evidence_v2_flagship_record": {
+          "compact_bytes": 1317,
+          "pretty_bytes": 1407,
+          "est_tokens_at_4_bytes_compact": 329
+        }
+      },
+      "evidence_v2": {
+        "flagship_id": "sg-ev-003",
+        "flagship_record_compact": {
+          "bytes": 1317,
+          "lines": 1,
+          "est_tokens": 329
+        },
+        "full_apk_record_count": 4,
+        "full_apk_records_compact": {
+          "bytes": 8010,
+          "lines": 1,
+          "est_tokens": 2002
+        },
+        "sum_of_individual_record_bytes": 8005,
+        "full_apk_records_pretty": {
+          "bytes": 8607,
+          "lines": 98,
+          "est_tokens": 2152
+        }
+      },
+      "ratios": {
+        "raw_total_vs_full_apk_evidence": 89.8,
+        "raw_total_vs_flagship_evidence": 546.15,
+        "raw_without_strings_vs_full_apk_evidence": 35.04,
+        "combined_readelf_vs_flagship_evidence": 54.6,
+        "strings_vs_flagship_evidence": 333.04
+      },
+      "targeted_queries": {
+        "filtered_zip_native_and_dex": {
+          "bytes": 1035,
+          "lines": 18,
+          "est_tokens": 259,
+          "command": "unzip -l /workspace/apk-bench/signal.apk | grep -E 'lib/arm64-v8a/.*\\.so| classes[0-9]*\\.dex$'",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "82b8f9bc0b448b9c94720638db93e23feab6aa897a9e2adf8005835dccc514b5",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0126,
+            0.0118,
+            0.0198
+          ],
+          "wall_clock_median_s": 0.0126
+        },
+        "readelf_dynamic": {
+          "bytes": 1531,
+          "lines": 29,
+          "est_tokens": 383,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "932edc71c22c2c213261e87927acb84a8967818fa05828053b5014cab1237120",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0011,
+            0.0009,
+            0.0011
+          ],
+          "wall_clock_median_s": 0.0011
+        },
+        "readelf_needed": {
+          "bytes": 269,
+          "lines": 4,
+          "est_tokens": 67,
+          "command": "readelf -d /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so | grep NEEDED",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "e8be350094df57ac8b0704a21373808b7bc370034becc92591598f71f3eafb26",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0027,
+            0.0029,
+            0.0021
+          ],
+          "wall_clock_median_s": 0.0027
+        },
+        "readelf_program_headers_load": {
+          "bytes": 372,
+          "lines": 4,
+          "est_tokens": 93,
+          "command": "readelf -lW /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so | grep LOAD",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "614e2d89c098eec44b87c0b034c84083c051123b8288d9111ed255b9bc72bbe5",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0023,
+            0.003,
+            0.0021
+          ],
+          "wall_clock_median_s": 0.0023
+        },
+        "readelf_sections_symtab": {
+          "bytes": 89,
+          "lines": 1,
+          "est_tokens": 22,
+          "command": "readelf -SW /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so | grep -E ' \\.(symtab|strtab|dynsym) ' || true",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "5de0d4acf21d00c7c8a92330350d00b8899cd7b1dfcda4a2c210979e9012c9f0",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0027,
+            0.0027,
+            0.0022
+          ],
+          "wall_clock_median_s": 0.0027
+        },
+        "dex_headers": {
+          "bytes": 305,
+          "lines": 6,
+          "est_tokens": 76,
+          "command": "python3 -c 'import zipfile,struct,re,json,sys\nz=zipfile.ZipFile(sys.argv[1])\nfor n in z.namelist():\n if re.fullmatch(r'\"'\"'classes[0-9]*\\.dex'\"'\"',n):\n  b=z.open(n).read(112)\n  print(n,b[4:7].decode(),*[struct.unpack_from('\"'\"'<I'\"'\"',b,o)[0] for o in range(56,104,8)])' /workspace/apk-bench/signal.apk",
+          "exit_code": 0,
+          "stderr": "",
+          "stdout_sha256": "72927be6fe0d4adabccbc5b0709e708282d27b685cff899d50c13881352b53b4",
+          "deterministic_across_runs": true,
+          "wall_clock_runs_s": [
+            0.0418,
+            0.0572,
+            0.0549
+          ],
+          "wall_clock_median_s": 0.0549,
+          "columns": [
+            "name",
+            "version",
+            "string_ids",
+            "type_ids",
+            "proto_ids",
+            "field_ids",
+            "method_ids",
+            "class_defs"
+          ],
+          "note": "Supplementary ad-hoc command; excluded from primary bundle."
+        }
+      },
+      "filtered_cli_alternative": {
+        "bytes": 3332,
+        "lines": 58,
+        "est_tokens": 833,
+        "wall_clock_median_s": 0.0736
+      },
+      "verified_structure": {
+        "manifest": {
+          "versionCode": 179701,
+          "versionName": "8.39.5",
+          "compileSdkVersion": 37,
+          "compileSdkVersionCodename": "17",
+          "package": "org.thoughtcrime.securesms",
+          "platformBuildVersionCode": 37,
+          "platformBuildVersionName": 17,
+          "minSdkVersion": 23,
+          "targetSdkVersion": 36,
+          "extractNativeLibs": true
+        },
+        "abis": {
+          "arm64-v8a": {
+            "count": 12,
+            "uncompressed_bytes": 30910328,
+            "compressed_bytes": 14632133,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "armeabi-v7a": {
+            "count": 12,
+            "uncompressed_bytes": 19946716,
+            "compressed_bytes": 12174379,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86": {
+            "count": 12,
+            "uncompressed_bytes": 34537448,
+            "compressed_bytes": 15607830,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86_64": {
+            "count": 12,
+            "uncompressed_bytes": 36070840,
+            "compressed_bytes": 16036343,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 121465332,
+        "native_all_abis_compressed_bytes": 58450685,
+        "arm64_uncompressed_bytes": 30910328,
+        "all_abi_to_arm64_ratio": 3.93,
+        "flagship_pt_load": [
+          {
+            "offset": 0,
+            "vaddr": 0,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 2240512,
+            "vaddr": 2256896,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 9827968,
+            "vaddr": 9860736,
+            "align": 16384,
+            "compatible_16kb": true
+          },
+          {
+            "offset": 10114688,
+            "vaddr": 10163840,
+            "align": 16384,
+            "compatible_16kb": true
+          }
+        ],
+        "root_dex": [
+          {
+            "name": "classes.dex",
+            "version": "035",
+            "string_ids": 74925,
+            "type_ids": 13867,
+            "proto_ids": 17704,
+            "field_ids": 39768,
+            "method_ids": 64885,
+            "class_defs": 9490
+          },
+          {
+            "name": "classes2.dex",
+            "version": "035",
+            "string_ids": 62051,
+            "type_ids": 13724,
+            "proto_ids": 16548,
+            "field_ids": 27644,
+            "method_ids": 62358,
+            "class_defs": 9086
+          },
+          {
+            "name": "classes3.dex",
+            "version": "035",
+            "string_ids": 69169,
+            "type_ids": 16447,
+            "proto_ids": 16801,
+            "field_ids": 38148,
+            "method_ids": 65532,
+            "class_defs": 10282
+          },
+          {
+            "name": "classes4.dex",
+            "version": "035",
+            "string_ids": 70203,
+            "type_ids": 13054,
+            "proto_ids": 18840,
+            "field_ids": 29837,
+            "method_ids": 65027,
+            "class_defs": 8164
+          },
+          {
+            "name": "classes5.dex",
+            "version": "035",
+            "string_ids": 48591,
+            "type_ids": 10274,
+            "proto_ids": 14974,
+            "field_ids": 19811,
+            "method_ids": 47555,
+            "class_defs": 6257
+          },
+          {
+            "name": "classes6.dex",
+            "version": "035",
+            "string_ids": 3222,
+            "type_ids": 825,
+            "proto_ids": 1221,
+            "field_ids": 1219,
+            "method_ids": 5736,
+            "class_defs": 617
+          }
+        ],
+        "embedded_dex": [],
+        "native_entries": [
+          {
+            "path": "lib/arm64-v8a/libaesgcm.so",
+            "uncompressed_bytes": 34392,
+            "compressed_bytes": 16343,
+            "compression": "deflated",
+            "data_offset": 19499119,
+            "data_offset_mod_16384": 2159
+          },
+          {
+            "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+            "uncompressed_bytes": 10096,
+            "compressed_bytes": 4386,
+            "compression": "deflated",
+            "data_offset": 19515534,
+            "data_offset_mod_16384": 2190
+          },
+          {
+            "path": "lib/arm64-v8a/libconscrypt_jni.so",
+            "uncompressed_bytes": 2856520,
+            "compressed_bytes": 1103416,
+            "compression": "deflated",
+            "data_offset": 19519983,
+            "data_offset_mod_16384": 6639
+          },
+          {
+            "path": "lib/arm64-v8a/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 7112,
+            "compressed_bytes": 2630,
+            "compression": "deflated",
+            "data_offset": 20623473,
+            "data_offset_mod_16384": 12401
+          },
+          {
+            "path": "lib/arm64-v8a/libimage_processing_util_jni.so",
+            "uncompressed_bytes": 32528,
+            "compressed_bytes": 15588,
+            "compression": "deflated",
+            "data_offset": 20626178,
+            "data_offset_mod_16384": 15106
+          },
+          {
+            "path": "lib/arm64-v8a/libmobilecoin.so",
+            "uncompressed_bytes": 3366512,
+            "compressed_bytes": 1732719,
+            "compression": "deflated",
+            "data_offset": 20641826,
+            "data_offset_mod_16384": 14370
+          },
+          {
+            "path": "lib/arm64-v8a/libnative-utils.so",
+            "uncompressed_bytes": 5960,
+            "compressed_bytes": 2200,
+            "compression": "deflated",
+            "data_offset": 22374607,
+            "data_offset_mod_16384": 10447
+          },
+          {
+            "path": "lib/arm64-v8a/libringrtc.so",
+            "uncompressed_bytes": 2978736,
+            "compressed_bytes": 1228423,
+            "compression": "deflated",
+            "data_offset": 22376864,
+            "data_offset_mod_16384": 12704
+          },
+          {
+            "path": "lib/arm64-v8a/libringrtc_rffi.so",
+            "uncompressed_bytes": 9336016,
+            "compressed_bytes": 4466746,
+            "compression": "deflated",
+            "data_offset": 23605349,
+            "data_offset_mod_16384": 12389
+          },
+          {
+            "path": "lib/arm64-v8a/libsignal_jni.so",
+            "uncompressed_bytes": 10130600,
+            "compressed_bytes": 5007719,
+            "compression": "deflated",
+            "data_offset": 28072155,
+            "data_offset_mod_16384": 6363
+          },
+          {
+            "path": "lib/arm64-v8a/libsqlcipher.so",
+            "uncompressed_bytes": 2146960,
+            "compressed_bytes": 1050204,
+            "compression": "deflated",
+            "data_offset": 33079933,
+            "data_offset_mod_16384": 637
+          },
+          {
+            "path": "lib/arm64-v8a/libsurface_util_jni.so",
+            "uncompressed_bytes": 4896,
+            "compressed_bytes": 1759,
+            "compression": "deflated",
+            "data_offset": 34130203,
+            "data_offset_mod_16384": 2331
+          },
+          {
+            "path": "lib/armeabi-v7a/libaesgcm.so",
+            "uncompressed_bytes": 33864,
+            "compressed_bytes": 20478,
+            "compression": "deflated",
+            "data_offset": 34132020,
+            "data_offset_mod_16384": 4148
+          },
+          {
+            "path": "lib/armeabi-v7a/libandroidx.graphics.path.so",
+            "uncompressed_bytes": 7252,
+            "compressed_bytes": 4064,
+            "compression": "deflated",
+            "data_offset": 34152572,
+            "data_offset_mod_16384": 8316
+          },
+          {
+            "path": "lib/armeabi-v7a/libconscrypt_jni.so",
+            "uncompressed_bytes": 1844280,
+            "compressed_bytes": 965910,
+            "compression": "deflated",
+            "data_offset": 34156701,
+            "data_offset_mod_16384": 12445
+          },
+          {
+            "path": "lib/armeabi-v7a/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 4416,
+            "compressed_bytes": 2033,
+            "compression": "deflated",
+            "data_offset": 35122687,
+            "data_offset_mod_16384": 11775
+          },
+          {
+            "path": "lib/armeabi-v7a/libimage_processing_util_jni.so",
+            "uncompressed_bytes": 24448,
+            "compressed_bytes": 14296,
+            "compression": "deflated",
+            "data_offset": 35124797,
+            "data_offset_mod_16384": 13885
+          },
+          {
+            "path": "lib/armeabi-v7a/libmobilecoin.so",
+            "uncompressed_bytes": 2483036,
+            "compressed_bytes": 1478992,
+            "compression": "deflated",
+            "data_offset": 35139155,
+            "data_offset_mod_16384": 11859
+          },
+          {
+            "path": "lib/armeabi-v7a/libnative-utils.so",
+            "uncompressed_bytes": 4008,
+            "compressed_bytes": 1899,
+            "compression": "deflated",
+            "data_offset": 36618211,
+            "data_offset_mod_16384": 16355
+          },
+          {
+            "path": "lib/armeabi-v7a/libringrtc.so",
+            "uncompressed_bytes": 2066392,
+            "compressed_bytes": 1128717,
+            "compression": "deflated",
+            "data_offset": 36620169,
+            "data_offset_mod_16384": 1929
+          },
+          {
+            "path": "lib/armeabi-v7a/libringrtc_rffi.so",
+            "uncompressed_bytes": 4843972,
+            "compressed_bytes": 3057090,
+            "compression": "deflated",
+            "data_offset": 37748950,
+            "data_offset_mod_16384": 214
+          },
+          {
+            "path": "lib/armeabi-v7a/libsignal_jni.so",
+            "uncompressed_bytes": 7554928,
+            "compressed_bytes": 4812916,
+            "compression": "deflated",
+            "data_offset": 40806102,
+            "data_offset_mod_16384": 9942
+          },
+          {
+            "path": "lib/armeabi-v7a/libsqlcipher.so",
+            "uncompressed_bytes": 1076660,
+            "compressed_bytes": 686378,
+            "compression": "deflated",
+            "data_offset": 45619079,
+            "data_offset_mod_16384": 6023
+          },
+          {
+            "path": "lib/armeabi-v7a/libsurface_util_jni.so",
+            "uncompressed_bytes": 3460,
+            "compressed_bytes": 1606,
+            "compression": "deflated",
+            "data_offset": 46305525,
+            "data_offset_mod_16384": 4341
+          },
+          {
+            "path": "lib/x86/libaesgcm.so",
+            "uncompressed_bytes": 62316,
+            "compressed_bytes": 29651,
+            "compression": "deflated",
+            "data_offset": 46307181,
+            "data_offset_mod_16384": 5997
+          },
+          {
+            "path": "lib/x86/libandroidx.graphics.path.so",
+            "uncompressed_bytes": 9284,
+            "compressed_bytes": 4782,
+            "compression": "deflated",
+            "data_offset": 46336898,
+            "data_offset_mod_16384": 2946
+          },
+          {
+            "path": "lib/x86/libconscrypt_jni.so",
+            "uncompressed_bytes": 2879972,
+            "compressed_bytes": 1183460,
+            "compression": "deflated",
+            "data_offset": 46341737,
+            "data_offset_mod_16384": 7785
+          },
+          {
+            "path": "lib/x86/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 5148,
+            "compressed_bytes": 2330,
+            "compression": "deflated",
+            "data_offset": 47525265,
+            "data_offset_mod_16384": 11665
+          },
+          {
+            "path": "lib/x86/libimage_processing_util_jni.so",
+            "uncompressed_bytes": 41276,
+            "compressed_bytes": 19022,
+            "compression": "deflated",
+            "data_offset": 47527664,
+            "data_offset_mod_16384": 14064
+          },
+          {
+            "path": "lib/x86/libmobilecoin.so",
+            "uncompressed_bytes": 3973432,
+            "compressed_bytes": 1859912,
+            "compression": "deflated",
+            "data_offset": 47546740,
+            "data_offset_mod_16384": 372
+          },
+          {
+            "path": "lib/x86/libnative-utils.so",
+            "uncompressed_bytes": 4888,
+            "compressed_bytes": 2266,
+            "compression": "deflated",
+            "data_offset": 49406708,
+            "data_offset_mod_16384": 8948
+          },
+          {
+            "path": "lib/x86/libringrtc.so",
+            "uncompressed_bytes": 3670116,
+            "compressed_bytes": 1446231,
+            "compression": "deflated",
+            "data_offset": 49409025,
+            "data_offset_mod_16384": 11265
+          },
+          {
+            "path": "lib/x86/libringrtc_rffi.so",
+            "uncompressed_bytes": 9655024,
+            "compressed_bytes": 4233549,
+            "compression": "deflated",
+            "data_offset": 50855312,
+            "data_offset_mod_16384": 15760
+          },
+          {
+            "path": "lib/x86/libsignal_jni.so",
+            "uncompressed_bytes": 11934736,
+            "compressed_bytes": 5694911,
+            "compression": "deflated",
+            "data_offset": 55088915,
+            "data_offset_mod_16384": 5907
+          },
+          {
+            "path": "lib/x86/libsqlcipher.so",
+            "uncompressed_bytes": 2297444,
+            "compressed_bytes": 1129914,
+            "compression": "deflated",
+            "data_offset": 60783879,
+            "data_offset_mod_16384": 15623
+          },
+          {
+            "path": "lib/x86/libsurface_util_jni.so",
+            "uncompressed_bytes": 3812,
+            "compressed_bytes": 1802,
+            "compression": "deflated",
+            "data_offset": 61913853,
+            "data_offset_mod_16384": 15101
+          },
+          {
+            "path": "lib/x86_64/libaesgcm.so",
+            "uncompressed_bytes": 69144,
+            "compressed_bytes": 32711,
+            "compression": "deflated",
+            "data_offset": 61915708,
+            "data_offset_mod_16384": 572
+          },
+          {
+            "path": "lib/x86_64/libandroidx.graphics.path.so",
+            "uncompressed_bytes": 10760,
+            "compressed_bytes": 4614,
+            "compression": "deflated",
+            "data_offset": 61948488,
+            "data_offset_mod_16384": 584
+          },
+          {
+            "path": "lib/x86_64/libconscrypt_jni.so",
+            "uncompressed_bytes": 3079400,
+            "compressed_bytes": 1203412,
+            "compression": "deflated",
+            "data_offset": 61953162,
+            "data_offset_mod_16384": 5258
+          },
+          {
+            "path": "lib/x86_64/libdatastore_shared_counter.so",
+            "uncompressed_bytes": 6224,
+            "compressed_bytes": 2320,
+            "compression": "deflated",
+            "data_offset": 63156645,
+            "data_offset_mod_16384": 12709
+          },
+          {
+            "path": "lib/x86_64/libimage_processing_util_jni.so",
+            "uncompressed_bytes": 49416,
+            "compressed_bytes": 22752,
+            "compression": "deflated",
+            "data_offset": 63159037,
+            "data_offset_mod_16384": 15101
+          },
+          {
+            "path": "lib/x86_64/libmobilecoin.so",
+            "uncompressed_bytes": 4167360,
+            "compressed_bytes": 1921917,
+            "compression": "deflated",
+            "data_offset": 63181846,
+            "data_offset_mod_16384": 5142
+          },
+          {
+            "path": "lib/x86_64/libnative-utils.so",
+            "uncompressed_bytes": 5992,
+            "compressed_bytes": 2189,
+            "compression": "deflated",
+            "data_offset": 65103822,
+            "data_offset_mod_16384": 10190
+          },
+          {
+            "path": "lib/x86_64/libringrtc.so",
+            "uncompressed_bytes": 3338768,
+            "compressed_bytes": 1311979,
+            "compression": "deflated",
+            "data_offset": 65106065,
+            "data_offset_mod_16384": 12433
+          },
+          {
+            "path": "lib/x86_64/libringrtc_rffi.so",
+            "uncompressed_bytes": 11271768,
+            "compressed_bytes": 4956673,
+            "compression": "deflated",
+            "data_offset": 66418103,
+            "data_offset_mod_16384": 13751
+          },
+          {
+            "path": "lib/x86_64/libsignal_jni.so",
+            "uncompressed_bytes": 11782720,
+            "compressed_bytes": 5451777,
+            "compression": "deflated",
+            "data_offset": 71374833,
+            "data_offset_mod_16384": 6129
+          },
+          {
+            "path": "lib/x86_64/libsqlcipher.so",
+            "uncompressed_bytes": 2284376,
+            "compressed_bytes": 1124206,
+            "compression": "deflated",
+            "data_offset": 76826666,
+            "data_offset_mod_16384": 2090
+          },
+          {
+            "path": "lib/x86_64/libsurface_util_jni.so",
+            "uncompressed_bytes": 4912,
+            "compressed_bytes": 1793,
+            "compression": "deflated",
+            "data_offset": 77950935,
+            "data_offset_mod_16384": 12247
+          }
+        ]
+      }
+    }
+  },
+  "totals": {
+    "raw_primary_bundle": {
+      "bytes": 24471115,
+      "lines": 538617,
+      "est_tokens": 6117779,
+      "wall_clock_median_s": 2.0303
+    },
+    "raw_by_command": {
+      "unzip_l": {
+        "bytes": 1526170,
+        "lines": 34127,
+        "est_tokens": 381542,
+        "wall_clock_median_s": 0.0702
+      },
+      "readelf_sections_dynamic_dynsyms": {
+        "bytes": 235497,
+        "lines": 3084,
+        "est_tokens": 58874,
+        "wall_clock_median_s": 0.0107
+      },
+      "strings_n6": {
+        "bytes": 11003851,
+        "lines": 405791,
+        "est_tokens": 2750963,
+        "wall_clock_median_s": 1.8817
+      },
+      "readelf_sW_libimpress_api_jni": {
+        "bytes": 11705597,
+        "lines": 95615,
+        "est_tokens": 2926399,
+        "wall_clock_median_s": 0.0677
+      }
+    },
+    "raw_without_strings": {
+      "bytes": 13467264,
+      "lines": 132826,
+      "est_tokens": 3366816,
+      "wall_clock_median_s": 0.1486
+    },
+    "raw_without_strings_and_impress": {
+      "bytes": 1761667,
+      "lines": 37211,
+      "est_tokens": 440417,
+      "wall_clock_median_s": 0.0809
+    },
+    "extraction_wall_clock_s": 0.4093,
+    "evidence_v2_full_apk_records_sum": {
+      "bytes": 28276,
+      "lines": 4,
+      "est_tokens": 7069
+    },
+    "evidence_v2_full_object_compact": {
+      "bytes": 28320,
+      "lines": 1,
+      "est_tokens": 7080
+    },
+    "evidence_v2_flagship_records_sum": {
+      "bytes": 6726,
+      "lines": 4,
+      "est_tokens": 1682
+    },
+    "evidence_v2_full_plus_nominal_skill": {
+      "bytes": 34276,
+      "est_tokens": 8569,
+      "raw_ratio": 713.94
+    },
+    "evidence_v2_flagship_plus_nominal_skill": {
+      "bytes": 12726,
+      "est_tokens": 3182,
+      "raw_ratio": 1922.92
+    },
+    "filtered_cli_alternative": {
+      "bytes": 12834,
+      "lines": 223,
+      "est_tokens": 3208,
+      "wall_clock_median_s": 0.3671
+    },
+    "ratios": {
+      "raw_vs_full_apk_evidence": 865.44,
+      "raw_vs_flagship_evidence": 3638.29,
+      "raw_vs_full_apk_evidence_plus_skill": 713.94,
+      "raw_without_strings_vs_full_apk_evidence": 476.28,
+      "raw_vs_filtered_cli": 1906.74,
+      "filtered_cli_vs_full_apk_evidence": 0.45
+    },
+    "byte_reduction_percent_full_evidence": 99.884
+  },
+  "single_targeted_query": {
+    "signal_needed": {
+      "bytes": 269,
+      "lines": 4,
+      "est_tokens": 67,
+      "command": "readelf -d /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so | grep NEEDED",
+      "exit_code": 0,
+      "stderr": "",
+      "stdout_sha256": "e8be350094df57ac8b0704a21373808b7bc370034becc92591598f71f3eafb26",
+      "deterministic_across_runs": true,
+      "wall_clock_runs_s": [
+        0.0022,
+        0.0022,
+        0.0024
+      ],
+      "wall_clock_median_s": 0.0022,
+      "stdout": " 0x0000000000000001 (NEEDED)             Shared library: [libz.so]\n 0x0000000000000001 (NEEDED)             Shared library: [libdl.so]\n 0x0000000000000001 (NEEDED)             Shared library: [libm.so]\n 0x0000000000000001 (NEEDED)             Shared library: [libc.so]\n"
+    },
+    "nominal_skill_bytes": 6000,
+    "nominal_skill_est_tokens": 1500,
+    "skill_only_vs_query_ratio": 22.3,
+    "skill_plus_query_est_tokens": 1567,
+    "skill_plus_signal_flagship_evidence_bytes": 7317,
+    "skill_plus_signal_full_evidence_bytes": 14010,
+    "skill_plus_signal_full_evidence_vs_query_ratio": 52.08,
+    "notes": [
+      "Assumes the library has already been extracted and the agent knows its path.",
+      "Skill loading is a fixed cost that amortizes across multiple APKs or repeated questions in one session.",
+      "Evidence v2 generation latency was not measured because the baseline is precomputed JSON and no standalone Evidence v2 CLI was benchmarked. Only CLI process time was measured; LLM inference time is excluded."
+    ]
+  },
+  "failure_modes": {
+    "whatsapp_superpack": {
+      "library": "lib/arm64-v8a/libs.so",
+      "dynsym": {
+        "bytes": 417,
+        "lines": 7,
+        "est_tokens": 104,
+        "command": "readelf --dyn-syms -W /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "e19eaa9278734c09f9fd037564744e1739035dc1e034a0a6277e39fdb8b5a258",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0011,
+          0.0008,
+          0.0008
+        ],
+        "wall_clock_median_s": 0.0008,
+        "stdout": "\nSymbol table '.dynsym' contains 4 entries:\n   Num:    Value          Size Type    Bind   Vis      Ndx Name\n     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND \n     1: 00000000000083d0     0 NOTYPE  GLOBAL DEFAULT    8 _superpack_archive_start\n     2: 0000000000ea8714     0 NOTYPE  GLOBAL DEFAULT    8 _superpack_archive_end\n     3: 0000000000ea0344     0 NOTYPE  GLOBAL DEFAULT  ABS _superpack_archive_size\n"
+      },
+      "sections": {
+        "bytes": 1578,
+        "lines": 22,
+        "est_tokens": 394,
+        "command": "readelf -SW /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "b41f547096e3fec63428898d7ab938328cd12a26b4dc44401508665d8ad78112",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0008,
+          0.0011,
+          0.0009
+        ],
+        "wall_clock_median_s": 0.0009,
+        "stdout": "There are 13 section headers, starting at offset 0xea0868:\n\nSection Headers:\n  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al\n  [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0\n  [ 1] .note.gnu.build-id NOTE            0000000000000200 000200 000024 00   A  0   0  4\n  [ 2] .dynsym           DYNSYM          0000000000000228 000228 000060 18   A  5   1  8\n  [ 3] .gnu.hash         GNU_HASH        0000000000000288 000288 000028 00   A  2   0  8\n  [ 4] .hash             HASH            00000000000002b0 0002b0 000028 04   A  2   0  4\n  [ 5] .dynstr           STRTAB          00000000000002d8 0002d8 000056 00   A  0   0  1\n  [ 6] .dynamic          DYNAMIC         0000000000004330 000330 0000a0 10  WA  5   0  8\n  [ 7] .relro_padding    NOBITS          00000000000043d0 0003d0 000c30 00  WA  0   0  1\n  [ 8] .data             PROGBITS        00000000000083d0 0003d0 ea0344 00  WA  0   0  1\n  [ 9] .comment          PROGBITS        0000000000000000 ea0714 000013 01  MS  0   0  1\n  [10] .symtab           SYMTAB          0000000000000000 ea0728 000078 18     12   2  8\n  [11] .shstrtab         STRTAB          0000000000000000 ea07a0 000075 00      0   0  1\n  [12] .strtab           STRTAB          0000000000000000 ea0815 000052 00      0   0  1\nKey to Flags:\n  W (write), A (alloc), X (execute), M (merge), S (strings), I (info),\n  L (link order), O (extra OS processing required), G (group), T (TLS),\n  C (compressed), x (unknown), o (OS specific), E (exclude),\n  D (mbind), p (processor specific)\n"
+      },
+      "dynamic": {
+        "bytes": 618,
+        "lines": 13,
+        "est_tokens": 154,
+        "command": "readelf -dW /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "0c2d1661051bda44996f63467dc204dd623c6684e3153e289043b2bd9304477c",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0008,
+          0.0008,
+          0.0007
+        ],
+        "wall_clock_median_s": 0.0008,
+        "stdout": "\nDynamic section at offset 0x330 contains 10 entries:\n  Tag        Type                         Name/Value\n 0x000000000000000e (SONAME)             Library soname: [libshared.so]\n 0x000000000000001e (FLAGS)              BIND_NOW\n 0x000000006ffffffb (FLAGS_1)            Flags: NOW\n 0x0000000000000006 (SYMTAB)             0x228\n 0x000000000000000b (SYMENT)             24 (bytes)\n 0x0000000000000005 (STRTAB)             0x2d8\n 0x000000000000000a (STRSZ)              86 (bytes)\n 0x000000006ffffef5 (GNU_HASH)           0x288\n 0x0000000000000004 (HASH)               0x2b0\n 0x0000000000000000 (NULL)               0x0\n"
+      },
+      "all_symbols": {
+        "bytes": 902,
+        "lines": 15,
+        "est_tokens": 226,
+        "command": "readelf -sW /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "5835490f5909ca481e1eb588f3299af7dfed309fc3261356aa12609b901a60ee",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0007,
+          0.0007,
+          0.0008
+        ],
+        "wall_clock_median_s": 0.0007,
+        "stdout": "\nSymbol table '.dynsym' contains 4 entries:\n   Num:    Value          Size Type    Bind   Vis      Ndx Name\n     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND \n     1: 00000000000083d0     0 NOTYPE  GLOBAL DEFAULT    8 _superpack_archive_start\n     2: 0000000000ea8714     0 NOTYPE  GLOBAL DEFAULT    8 _superpack_archive_end\n     3: 0000000000ea0344     0 NOTYPE  GLOBAL DEFAULT  ABS _superpack_archive_size\n\nSymbol table '.symtab' contains 5 entries:\n   Num:    Value          Size Type    Bind   Vis      Ndx Name\n     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND \n     1: 0000000000004330     0 NOTYPE  LOCAL  HIDDEN     6 _DYNAMIC\n     2: 00000000000083d0     0 NOTYPE  GLOBAL DEFAULT    8 _superpack_archive_start\n     3: 0000000000ea8714     0 NOTYPE  GLOBAL DEFAULT    8 _superpack_archive_end\n     4: 0000000000ea0344     0 NOTYPE  GLOBAL DEFAULT  ABS _superpack_archive_size\n"
+      },
+      "file": {
+        "bytes": 195,
+        "lines": 1,
+        "est_tokens": 49,
+        "command": "file /workspace/rea-ab-hsbogxzl/whatsapp/libs.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "83653469602ffacc64faad36d6285fa14f97cad4593f514bcfe7df3a82d0474b",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0116,
+          0.0109,
+          0.0106
+        ],
+        "wall_clock_median_s": 0.0109,
+        "stdout": "/workspace/rea-ab-hsbogxzl/whatsapp/libs.so: ELF 64-bit LSB shared object, ARM aarch64, version 1 (SYSV), dynamically linked, BuildID[sha1]=8608a1da9e909ea7c3a8f79b6198ff62bdbe7bc4, not stripped\n"
+      },
+      "section_details": {
+        "NULL": {
+          "type": "0000000000000000",
+          "size": 0,
+          "entsize": 0
+        },
+        ".note.gnu.build-id": {
+          "type": "NOTE",
+          "size": 36,
+          "entsize": 0
+        },
+        ".dynsym": {
+          "type": "DYNSYM",
+          "size": 96,
+          "entsize": 24
+        },
+        ".gnu.hash": {
+          "type": "GNU_HASH",
+          "size": 40,
+          "entsize": 0
+        },
+        ".hash": {
+          "type": "HASH",
+          "size": 40,
+          "entsize": 4
+        },
+        ".dynstr": {
+          "type": "STRTAB",
+          "size": 86,
+          "entsize": 0
+        },
+        ".dynamic": {
+          "type": "DYNAMIC",
+          "size": 160,
+          "entsize": 16
+        },
+        ".relro_padding": {
+          "type": "NOBITS",
+          "size": 3120,
+          "entsize": 0
+        },
+        ".data": {
+          "type": "PROGBITS",
+          "size": 15336260,
+          "entsize": 0
+        },
+        ".comment": {
+          "type": "PROGBITS",
+          "size": 19,
+          "entsize": 1
+        },
+        ".symtab": {
+          "type": "SYMTAB",
+          "size": 120,
+          "entsize": 24
+        },
+        ".shstrtab": {
+          "type": "STRTAB",
+          "size": 117,
+          "entsize": 0
+        },
+        ".strtab": {
+          "type": "STRTAB",
+          "size": 82,
+          "entsize": 0
+        }
+      },
+      "evidence_v2_limitations": [
+        "Symbol tables do not show which Java methods are dynamically registered through RegisterNatives",
+        "DT_NEEDED lists link-time dependencies only; libraries opened at runtime are not enumerated",
+        "The embedded Superpack archive was not unpacked; native libraries contained inside it are not included in the outer ZIP library counts"
+      ],
+      "interpretation": "The largest arm64 .so is a Superpack data container. Its dynamic symbol output is 7 lines, including headers, and exposes only archive boundary symbols. Zero Java_* exports and zero DT_NEEDED entries therefore do not describe WhatsApp's native code or JNI surface. Raw readelf itself exposes the Superpack symbol names and the absence of .text, so an attentive analyst can detect the anomaly; the risk is treating the output as a complete inventory without recording a limitation. The embedded archive was not unpacked.",
+      "evidence_v2_blind_spot": "Evidence v2 also does not enumerate the libraries inside the Superpack archive. Its advantage is explicitly recording that gap.",
+      "file_interpretation": "file reports libs.so as 'not stripped' because a small .symtab exists. That table contains only 5 entries and no internal function symbols, so presence of .symtab alone is not a reliable release-hygiene finding."
+    },
+    "universal_abi_overcounting": {
+      "telegram": {
+        "abis": {
+          "arm64-v8a": {
+            "count": 4,
+            "uncompressed_bytes": 36615168,
+            "compressed_bytes": 16396211,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "armeabi-v7a": {
+            "count": 4,
+            "uncompressed_bytes": 31245844,
+            "compressed_bytes": 15856265,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86": {
+            "count": 4,
+            "uncompressed_bytes": 45706060,
+            "compressed_bytes": 18970418,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86_64": {
+            "count": 4,
+            "uncompressed_bytes": 41491392,
+            "compressed_bytes": 17883686,
+            "stored": 0,
+            "deflated": 4,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 155058464,
+        "native_all_abis_compressed_bytes": 69106580,
+        "arm64_uncompressed_bytes": 36615168,
+        "all_abi_to_arm64_ratio": 4.23
+      },
+      "brave": {
+        "abis": {
+          "arm64-v8a": {
+            "count": 9,
+            "uncompressed_bytes": 250800464,
+            "compressed_bytes": 250800464,
+            "stored": 9,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 9
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 250800464,
+        "native_all_abis_compressed_bytes": 250800464,
+        "arm64_uncompressed_bytes": 250800464,
+        "all_abi_to_arm64_ratio": 1.0
+      },
+      "whatsapp": {
+        "abis": {
+          "arm64-v8a": {
+            "count": 4,
+            "uncompressed_bytes": 16698848,
+            "compressed_bytes": 16698848,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          },
+          "armeabi-v7a": {
+            "count": 4,
+            "uncompressed_bytes": 15317732,
+            "compressed_bytes": 15317732,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          },
+          "x86": {
+            "count": 4,
+            "uncompressed_bytes": 19338080,
+            "compressed_bytes": 19338080,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          },
+          "x86_64": {
+            "count": 4,
+            "uncompressed_bytes": 17944592,
+            "compressed_bytes": 17944592,
+            "stored": 4,
+            "deflated": 0,
+            "other_compression": 0,
+            "stored_16kb_aligned": 4
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 69299252,
+        "native_all_abis_compressed_bytes": 69299252,
+        "arm64_uncompressed_bytes": 16698848,
+        "all_abi_to_arm64_ratio": 4.15
+      },
+      "signal": {
+        "abis": {
+          "arm64-v8a": {
+            "count": 12,
+            "uncompressed_bytes": 30910328,
+            "compressed_bytes": 14632133,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "armeabi-v7a": {
+            "count": 12,
+            "uncompressed_bytes": 19946716,
+            "compressed_bytes": 12174379,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86": {
+            "count": 12,
+            "uncompressed_bytes": 34537448,
+            "compressed_bytes": 15607830,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          },
+          "x86_64": {
+            "count": 12,
+            "uncompressed_bytes": 36070840,
+            "compressed_bytes": 16036343,
+            "stored": 0,
+            "deflated": 12,
+            "other_compression": 0,
+            "stored_16kb_aligned": 0
+          }
+        },
+        "native_all_abis_uncompressed_bytes": 121465332,
+        "native_all_abis_compressed_bytes": 58450685,
+        "arm64_uncompressed_bytes": 30910328,
+        "all_abi_to_arm64_ratio": 3.93
+      }
+    },
+    "universal_abi_interpretation": "unzip -l lists every ABI in one flat listing. Summing all .so entries measures the universal APK payload, not one device's ABI. A grouped awk or Python command avoids this without a skill. One ABI is still only an approximation of installed storage, which also depends on extraction and other files.",
+    "signal_two_layer_alignment": {
+      "flagship_program_headers": {
+        "bytes": 1690,
+        "lines": 30,
+        "est_tokens": 422,
+        "command": "readelf -lW /workspace/rea-ab-hsbogxzl/signal/libsignal_jni.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "9b8b6ca1a8de724f7cf290e4a8da096b8d3281006ec1371c19f17833d5a0e645",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0009,
+          0.0011,
+          0.001
+        ],
+        "wall_clock_median_s": 0.001,
+        "stdout": "\nElf file type is DYN (Shared object file)\nEntry point 0x0\nThere are 10 program headers, starting at offset 64\n\nProgram Headers:\n  Type           Offset   VirtAddr           PhysAddr           FileSiz  MemSiz   Flg Align\n  PHDR           0x000040 0x0000000000000040 0x0000000000000040 0x000230 0x000230 R   0x8\n  LOAD           0x000000 0x0000000000000000 0x0000000000000000 0x222fc8 0x222fc8 R   0x4000\n  LOAD           0x223000 0x0000000000227000 0x0000000000227000 0x73c680 0x73c680 R E 0x4000\n  LOAD           0x95f680 0x0000000000967680 0x0000000000967680 0x046000 0x046980 RW  0x4000\n  LOAD           0x9a5680 0x00000000009b1680 0x00000000009b1680 0x0034a0 0x005120 RW  0x4000\n  DYNAMIC        0x9a5020 0x00000000009ad020 0x00000000009ad020 0x0001a0 0x0001a0 RW  0x8\n  GNU_RELRO      0x95f680 0x0000000000967680 0x0000000000967680 0x046000 0x046980 R   0x1\n  GNU_EH_FRAME   0x1321d8 0x00000000001321d8 0x00000000001321d8 0x01e67c 0x01e67c R   0x4\n  GNU_STACK      0x000000 0x0000000000000000 0x0000000000000000 0x000000 0x000000 RW  0\n  NOTE           0x000270 0x0000000000000270 0x0000000000000270 0x0000b0 0x0000b0 R   0x4\n\n Section to Segment mapping:\n  Segment Sections...\n   00     \n   01     .note.android.ident .note.gnu.build-id .dynsym .gnu.version .gnu.version_r .gnu.hash .dynstr .rela.dyn .rela.plt .gcc_except_table .rodata .eh_frame_hdr .eh_frame \n   02     .text .plt \n   03     .data.rel.ro .fini_array .init_array .dynamic .got .got.plt .relro_padding \n   04     .data .bss \n   05     .dynamic \n   06     .data.rel.ro .fini_array .init_array .dynamic .got .got.plt .relro_padding \n   07     .eh_frame_hdr \n   08     \n   09     .note.android.ident .note.gnu.build-id \n"
+      },
+      "flagship_zip_verbose": {
+        "bytes": 302,
+        "lines": 5,
+        "est_tokens": 76,
+        "command": "unzip -Zv /workspace/apk-bench/signal.apk lib/arm64-v8a/libsignal_jni.so | grep -E 'file system or operating system|compression method|compressed size|uncompressed size|offset of local header'",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "6e41500aee93a8c7e71f229871e7eecb2bbb322796d3c1b01d02fcc0670e8400",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0032,
+          0.0029,
+          0.0031
+        ],
+        "wall_clock_median_s": 0.0031,
+        "stdout": "  offset of local header from start of archive:   28072095\n  file system or operating system of origin:      Unix\n  compression method:                             deflated\n  compressed size:                                5007719 bytes\n  uncompressed size:                              10130600 bytes\n"
+      },
+      "manifest": {
+        "versionCode": 179701,
+        "versionName": "8.39.5",
+        "compileSdkVersion": 37,
+        "compileSdkVersionCodename": "17",
+        "package": "org.thoughtcrime.securesms",
+        "platformBuildVersionCode": 37,
+        "platformBuildVersionName": 17,
+        "minSdkVersion": 23,
+        "targetSdkVersion": 36,
+        "extractNativeLibs": true
+      },
+      "arm64_libraries": {
+        "libaesgcm.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libandroidx.graphics.path.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libconscrypt_jni.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libdatastore_shared_counter.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libimage_processing_util_jni.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libmobilecoin.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libnative-utils.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libringrtc.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libringrtc_rffi.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libsignal_jni.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libsqlcipher.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        },
+        "libsurface_util_jni.so": {
+          "zip_compression": "deflated",
+          "pt_load_alignments": [
+            16384
+          ],
+          "all_pt_load_16kb_compatible": true
+        }
+      },
+      "interpretation": "Signal's arm64 ELF PT_LOAD segments are compatible with 16 KB pages, but all 48 native ZIP entries are deflated and the manifest sets extractNativeLibs=true. The libraries must be extracted before loading; ELF alignment alone does not imply direct mmap from the APK. This is a packaging distinction, not evidence that Signal is incompatible with 16 KB devices."
+    },
+    "context_window_blowup": {
+      "whatsapp_unzip_plus_impress_sW_plus_brave_strings": {
+        "bytes": 21652723,
+        "lines": 439125,
+        "est_tokens": 5413181,
+        "wall_clock_median_s": 1.6184
+      },
+      "whatsapp_unzip_plus_impress_sW_plus_all_four_strings": {
+        "bytes": 23456034,
+        "lines": 518859,
+        "est_tokens": 5864008,
+        "wall_clock_median_s": 1.9834
+      },
+      "impress_section_headers": {
+        "bytes": 269,
+        "lines": 3,
+        "est_tokens": 67,
+        "command": "readelf -SW /workspace/rea-ab-hsbogxzl/brave/libimpress_api_jni.so | grep -E ' \\.(symtab|strtab|dynsym) '",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "8c70ec87e12cc50a83fccf6b446812e66d00b8b2b9e4f7d40b51f6d9981f5030",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0019,
+          0.0026,
+          0.0021
+        ],
+        "wall_clock_median_s": 0.0021,
+        "stdout": "  [ 3] .dynsym           DYNSYM          0000000000000328 000328 003690 18   A  8   1  8\n  [38] .symtab           SYMTAB          0000000000000000 9fd100 22ccc8 18     40 94446  8\n  [40] .strtab           STRTAB          0000000000000000 c29f8d 59c6b7 00      0   0  1\n"
+      },
+      "impress_sections": {
+        ".dynsym": {
+          "type": "DYNSYM",
+          "size": 13968,
+          "entsize": 24
+        },
+        ".dynstr": {
+          "type": "STRTAB",
+          "size": 20935,
+          "entsize": 0
+        },
+        ".symtab": {
+          "type": "SYMTAB",
+          "size": 2280648,
+          "entsize": 24,
+          "entries": 95027
+        },
+        ".strtab": {
+          "type": "STRTAB",
+          "size": 5883575,
+          "entsize": 0
+        }
+      },
+      "impress_dynsyms": {
+        "bytes": 58739,
+        "lines": 585,
+        "est_tokens": 14685,
+        "command": "readelf --dyn-syms -W /workspace/rea-ab-hsbogxzl/brave/libimpress_api_jni.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "0eb3fd2f8adcc273f1ff2d5c1e981691264903ca39da9af346ae7877c915b8f8",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0021,
+          0.002,
+          0.002
+        ],
+        "wall_clock_median_s": 0.002
+      },
+      "multiples_of_context_windows": {
+        "128000": 47.8,
+        "200000": 30.59,
+        "1000000": 6.12
+      },
+      "interpretation": "These are upper-bound context costs if an agent ingests complete stdout. A normal agent can redirect output to files and filter it, and tool harnesses often truncate large outputs. Truncation avoids consuming the whole context but can silently omit later entries. The 11.7 MB figure previously quoted for Brave is the size of readelf -sW stdout, not the on-disk library."
+    },
+    "readelf_default_width_truncation": {
+      "per_apk": {
+        "telegram": {
+          "requested_default_width": {
+            "command": "readelf -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/telegram-libtmessages.49.so",
+            "bytes": 70400,
+            "lines": 918,
+            "est_tokens": 17600,
+            "wall_clock_median_s": 0.0029,
+            "wall_clock_runs_s": [
+              0.0029,
+              0.0029,
+              0.0034
+            ],
+            "lines_with_truncated_symbol_marker": 505,
+            "exit_code": 0
+          },
+          "supplementary_wide": {
+            "command": "readelf -W -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/telegram-libtmessages.49.so",
+            "bytes": 89406,
+            "lines": 890,
+            "est_tokens": 22352,
+            "wall_clock_median_s": 0.0026,
+            "wall_clock_runs_s": [
+              0.0026,
+              0.0026,
+              0.0026
+            ],
+            "lines_with_truncated_symbol_marker": 0,
+            "exit_code": 0
+          }
+        },
+        "brave": {
+          "requested_default_width": {
+            "command": "readelf -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/brave-libchrome.so",
+            "bytes": 89944,
+            "lines": 1190,
+            "est_tokens": 22486,
+            "wall_clock_median_s": 0.0046,
+            "wall_clock_runs_s": [
+              0.0053,
+              0.0046,
+              0.0045
+            ],
+            "lines_with_truncated_symbol_marker": 323,
+            "exit_code": 0
+          },
+          "supplementary_wide": {
+            "command": "readelf -W -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/brave-libchrome.so",
+            "bytes": 91168,
+            "lines": 1154,
+            "est_tokens": 22792,
+            "wall_clock_median_s": 0.0049,
+            "wall_clock_runs_s": [
+              0.0049,
+              0.0067,
+              0.0043
+            ],
+            "lines_with_truncated_symbol_marker": 0,
+            "exit_code": 0
+          }
+        },
+        "whatsapp": {
+          "requested_default_width": {
+            "command": "readelf -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/whatsapp-libs.so",
+            "bytes": 3249,
+            "lines": 56,
+            "est_tokens": 812,
+            "wall_clock_median_s": 0.001,
+            "wall_clock_runs_s": [
+              0.001,
+              0.001,
+              0.0009
+            ],
+            "lines_with_truncated_symbol_marker": 4,
+            "exit_code": 0
+          },
+          "supplementary_wide": {
+            "command": "readelf -W -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/whatsapp-libs.so",
+            "bytes": 2613,
+            "lines": 42,
+            "est_tokens": 653,
+            "wall_clock_median_s": 0.0009,
+            "wall_clock_runs_s": [
+              0.0009,
+              0.0011,
+              0.0009
+            ],
+            "lines_with_truncated_symbol_marker": 0,
+            "exit_code": 0
+          }
+        },
+        "signal": {
+          "requested_default_width": {
+            "command": "readelf -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/signal-libsignal_jni.so",
+            "bytes": 71904,
+            "lines": 920,
+            "est_tokens": 17976,
+            "wall_clock_median_s": 0.0027,
+            "wall_clock_runs_s": [
+              0.0029,
+              0.0027,
+              0.0026
+            ],
+            "lines_with_truncated_symbol_marker": 720,
+            "exit_code": 0
+          },
+          "supplementary_wide": {
+            "command": "readelf -W -S -d --dyn-syms /workspace/rea-ab-wide-tf4pfdyf/signal-libsignal_jni.so",
+            "bytes": 110697,
+            "lines": 892,
+            "est_tokens": 27674,
+            "wall_clock_median_s": 0.0028,
+            "wall_clock_runs_s": [
+              0.0028,
+              0.0028,
+              0.0026
+            ],
+            "lines_with_truncated_symbol_marker": 0,
+            "exit_code": 0
+          }
+        }
+      },
+      "interpretation": "The requested readelf -S -d --dyn-syms command abbreviates long symbol names with [...]. Adding -W preserves full names. This explains why the newly measured combined commands produce fewer bytes than the previously recorded separate wide-output commands.",
+      "primary_total_if_wide_readelf_used_bytes": 24529502,
+      "primary_total_if_wide_readelf_used_est_tokens": 6132376,
+      "ratio_vs_full_apk_evidence": 867.5
+    }
+  },
+  "raw_cli_advantages": {
+    "single_question_spot_checks": "A targeted filtered command returns only the requested lines and does not require loading a skill. See single_targeted_query.",
+    "open_ended_discovery": {
+      "whatsapp_arm64_listing": {
+        "bytes": 247,
+        "lines": 4,
+        "est_tokens": 62,
+        "command": "unzip -l /workspace/apk-bench/whatsapp.apk | grep -E 'lib/arm64-v8a/.*\\.so'",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "e7d5c1229df3d1b9834299532a3bc7fa769786e0f44834b5c50cfab200250a80",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0687,
+          0.0419,
+          0.0439
+        ],
+        "wall_clock_median_s": 0.0439,
+        "stdout": "  1128016  1981-01-01 01:01   lib/arm64-v8a/libSecureComponent.so\n 15338408  1981-01-01 01:01   lib/arm64-v8a/libs.so\n   220920  1981-01-01 01:01   lib/arm64-v8a/libsuperpack.so\n    11504  1981-01-01 01:01   lib/arm64-v8a/libunwindstack_binary.so\n"
+      },
+      "brave_embedded_dex_listing": {
+        "bytes": 49,
+        "lines": 1,
+        "est_tokens": 12,
+        "command": "unzip -l /workspace/apk-bench/BraveMonoarm64.apk | grep -F 'assets/webapk8.dex'",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "b0e5d332a27caffa264fc74947c7c86b49c91c14ab91a1b9b47dbbdaed155e7b",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0139,
+          0.0152,
+          0.0147
+        ],
+        "wall_clock_median_s": 0.0147,
+        "stdout": "    12744  1981-01-01 01:01   assets/webapk8.dex\n"
+      },
+      "brave_embedded_dex_header": [
+        {
+          "name": "assets/webapk8.dex",
+          "version": "039",
+          "string_ids": 184,
+          "type_ids": 66,
+          "proto_ids": 40,
+          "field_ids": 30,
+          "method_ids": 105,
+          "class_defs": 28
+        }
+      ],
+      "whatsapp_superpack_loader_file": {
+        "bytes": 250,
+        "lines": 1,
+        "est_tokens": 62,
+        "command": "file /workspace/apk-bench/extract_tmp/whatsapp/libsuperpack.so",
+        "exit_code": 0,
+        "stderr": "",
+        "stdout_sha256": "ec21e179143bf5382fa2be65ec6d3eba3b47947726f693e6a068e645d6f96989",
+        "deterministic_across_runs": true,
+        "wall_clock_runs_s": [
+          0.0022,
+          0.0014,
+          0.0018
+        ],
+        "wall_clock_median_s": 0.0018,
+        "stdout": "/workspace/apk-bench/extract_tmp/whatsapp/libsuperpack.so: ELF 64-bit LSB shared object, ARM aarch64, version 1 (SYSV), dynamically linked, for Android 21, built by NDK r17c (4988734), BuildID[sha1]=f5da155019799426d60d957a69c0159353c29ce1, stripped\n"
+      },
+      "interpretation": "The existing Evidence v2 baseline already records both WhatsApp Superpack and Brave assets/webapk8.dex, so these are not current omissions from this baseline. They illustrate that unusual formats must first be discovered and modeled. A fixed schema cannot guarantee coverage of formats it does not know; ad-hoc commands can follow any unexpected filename or section."
+    },
+    "filtered_inspection": "An agent that filters raw CLI output can produce a compact inventory without loading a skill. The filtered alternative measured here is narrower than full Evidence v2 and does not add provenance or limitations automatically.",
+    "maintenance": "Standard unzip, readelf, strings, and file require no project-specific schema, parser, version migration, or skill maintenance. Evidence v2 adds those costs and can fail or misclassify inputs when packaging formats change. This maintenance difference is qualitative; no maintenance effort was measured."
+  },
+  "takeaway": "Use filtered CLI commands for narrow spot checks and for investigating unfamiliar packaging. Use Evidence v2 for repeatable whole-APK and cross-app comparisons, where consistent ABI grouping, cross-layer checks, provenance, and explicit limitations matter. The strongest design is a hybrid: structured evidence by default, with raw filtered CLI fallback for unknown formats."
+}

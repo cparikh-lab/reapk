@@ -1,0 +1,382 @@
+import { PAGE_16KB, SYMTAB_RESIDUAL_MAX } from "../limits.js";
+import { u16le, u32le, u64le, type ByteSource } from "../io.js";
+
+const PT_LOAD = 1;
+const PT_DYNAMIC = 2;
+const DT_NULL = 0;
+const DT_NEEDED = 1;
+const DT_STRTAB = 5;
+const DT_SYMTAB = 6;
+const DT_STRSZ = 10;
+const DT_SYMENT = 11;
+const SHT_SYMTAB = 2;
+const SHT_DYNSYM = 11;
+const SHT_STRTAB = 3;
+const SHT_DYNAMIC = 6;
+const STT_FUNC = 2;
+const STT_GNU_IFUNC = 10;
+const STB_GLOBAL = 1;
+const STB_WEAK = 2;
+const SHN_UNDEF = 0;
+
+const ABI_EXPECT: Record<string, { class: 32 | 64; machine: number }> = {
+  "armeabi-v7a": { class: 32, machine: 40 },
+  armeabi: { class: 32, machine: 40 },
+  "arm64-v8a": { class: 64, machine: 183 },
+  x86: { class: 32, machine: 3 },
+  x86_64: { class: 64, machine: 62 },
+  riscv64: { class: 64, machine: 243 },
+};
+
+export type SymtabHygiene = "stripped_clean" | "residual_stub" | "retained_symtab";
+
+export interface ElfLoadSegment {
+  offset: number;
+  vaddr: number;
+  align: number;
+  filesz: number;
+  memsz: number;
+  congruent_16kb: boolean;
+  align_16kb: boolean;
+}
+
+export interface ElfInfo {
+  class: 32 | 64;
+  machine: number;
+  type: number;
+  abi: string | null;
+  abi_match: boolean | null;
+  loads: ElfLoadSegment[];
+  pt_load_16kb: boolean | "unknown";
+  text_bytes: number | null;
+  has_text: boolean;
+  symtab_hygiene: SymtabHygiene;
+  symtab_count: number;
+  dynsym_count: number;
+  dt_needed: string[];
+  jni_onload: boolean;
+  java_exports_defined: string[];
+  java_exports_undefined: string[];
+  defined_exports: string[];
+  jni_density_per_mib_text: number | "unknown";
+}
+
+export class ElfError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ElfError";
+  }
+}
+
+function readU16(source: ByteSource, offset: number): number {
+  return u16le(source.read(offset, 2), 0);
+}
+function readU32(source: ByteSource, offset: number): number {
+  return u32le(source.read(offset, 4), 0);
+}
+function readU64(source: ByteSource, offset: number): bigint {
+  return u64le(source.read(offset, 8), 0);
+}
+
+function safeNumber(value: bigint, label: string): number {
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new ElfError(`${label} exceeds safe integer range`);
+  }
+  return Number(value);
+}
+
+function cstring(buf: Buffer, offset: number): string {
+  if (offset < 0 || offset >= buf.length) {
+    return "";
+  }
+  let end = offset;
+  while (end < buf.length && buf[end] !== 0) {
+    end += 1;
+  }
+  return buf.subarray(offset, end).toString("utf8");
+}
+
+function stripVersion(name: string): string {
+  const at = name.indexOf("@");
+  return at === -1 ? name : name.slice(0, at);
+}
+
+function vaddrToOffset(loads: ElfLoadSegment[], vaddr: number): number | null {
+  for (const load of loads) {
+    if (vaddr >= load.vaddr && vaddr < load.vaddr + load.memsz) {
+      const delta = vaddr - load.vaddr;
+      if (delta < load.filesz) {
+        return load.offset + delta;
+      }
+    }
+  }
+  return null;
+}
+
+export function parseAbiFromPath(path: string): string | null {
+  const m = /^lib\/([^/]+)\//.exec(path);
+  return m?.[1] ?? null;
+}
+
+export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
+  if (source.size < 16) {
+    throw new ElfError("ELF too small");
+  }
+  const ident = source.read(0, 16);
+  if (ident[0] !== 0x7f || ident[1] !== 0x45 || ident[2] !== 0x4c || ident[3] !== 0x46) {
+    throw new ElfError("ELF magic mismatch");
+  }
+  const elfClass = ident[4];
+  const data = ident[5];
+  if (data !== 1) {
+    throw new ElfError("only little-endian ELF is supported");
+  }
+  if (elfClass !== 1 && elfClass !== 2) {
+    throw new ElfError("unknown ELF class");
+  }
+  const is64 = elfClass === 2;
+  const headerSize = is64 ? 64 : 52;
+  if (source.size < headerSize) {
+    throw new ElfError("truncated ELF header");
+  }
+  const type = readU16(source, 16);
+  const machine = readU16(source, 18);
+  const phoff = is64 ? safeNumber(readU64(source, 32), "e_phoff") : readU32(source, 28);
+  const shoff = is64 ? safeNumber(readU64(source, 40), "e_shoff") : readU32(source, 32);
+  const phentsize = readU16(source, is64 ? 54 : 42);
+  const phnum = readU16(source, is64 ? 56 : 44);
+  const shentsize = readU16(source, is64 ? 58 : 46);
+  const shnum = readU16(source, is64 ? 60 : 48);
+  const shstrndx = readU16(source, is64 ? 62 : 50);
+
+  const loads: ElfLoadSegment[] = [];
+  let dynamicOff: number | null = null;
+  let dynamicSize = 0;
+  const expectedPh = is64 ? 56 : 32;
+  if (phnum > 0 && phentsize < expectedPh) {
+    throw new ElfError("program header entry too small");
+  }
+  for (let i = 0; i < phnum; i++) {
+    const off = phoff + i * phentsize;
+    if (off + expectedPh > source.size) {
+      throw new ElfError("truncated program header");
+    }
+    const pType = readU32(source, off);
+    const pOffset = is64 ? safeNumber(readU64(source, off + 8), "p_offset") : readU32(source, off + 4);
+    const pVaddr = is64 ? safeNumber(readU64(source, off + 16), "p_vaddr") : readU32(source, off + 8);
+    const pFilesz = is64 ? safeNumber(readU64(source, off + 32), "p_filesz") : readU32(source, off + 16);
+    const pMemsz = is64 ? safeNumber(readU64(source, off + 40), "p_memsz") : readU32(source, off + 20);
+    const pAlign = is64 ? safeNumber(readU64(source, off + 48), "p_align") : readU32(source, off + 28);
+    if (pType === PT_LOAD) {
+      const congruent = ((pVaddr - pOffset) % PAGE_16KB + PAGE_16KB) % PAGE_16KB === 0;
+      loads.push({
+        offset: pOffset,
+        vaddr: pVaddr,
+        align: pAlign,
+        filesz: pFilesz,
+        memsz: pMemsz,
+        congruent_16kb: congruent,
+        align_16kb: pAlign >= PAGE_16KB,
+      });
+    } else if (pType === PT_DYNAMIC) {
+      dynamicOff = pOffset;
+      dynamicSize = pFilesz;
+    }
+  }
+
+  let ptLoad: boolean | "unknown" = "unknown";
+  if (loads.length > 0) {
+    ptLoad = loads.every((l) => l.align_16kb && l.congruent_16kb);
+  }
+
+  const sections: Array<{
+    name: string;
+    type: number;
+    offset: number;
+    size: number;
+    link: number;
+    entsize: number;
+  }> = [];
+  if (shnum > 0 && shentsize > 0 && shoff > 0) {
+    const expectedSh = is64 ? 64 : 40;
+    if (shentsize < expectedSh) {
+      throw new ElfError("section header entry too small");
+    }
+    const raw: Array<{ nameOff: number; type: number; offset: number; size: number; link: number; entsize: number }> = [];
+    for (let i = 0; i < shnum; i++) {
+      const off = shoff + i * shentsize;
+      if (off + expectedSh > source.size) {
+        throw new ElfError("truncated section header");
+      }
+      raw.push({
+        nameOff: readU32(source, off),
+        type: readU32(source, off + 4),
+        offset: is64 ? safeNumber(readU64(source, off + 24), "sh_offset") : readU32(source, off + 16),
+        size: is64 ? safeNumber(readU64(source, off + 32), "sh_size") : readU32(source, off + 20),
+        link: readU32(source, off + (is64 ? 40 : 24)),
+        entsize: is64 ? safeNumber(readU64(source, off + 56), "sh_entsize") : readU32(source, off + 36),
+      });
+    }
+    let shstr = Buffer.alloc(0);
+    if (shstrndx < raw.length) {
+      const str = raw[shstrndx]!;
+      if (str.offset + str.size <= source.size) {
+        shstr = source.read(str.offset, str.size);
+      }
+    }
+    for (const s of raw) {
+      sections.push({
+        name: cstring(shstr, s.nameOff),
+        type: s.type,
+        offset: s.offset,
+        size: s.size,
+        link: s.link,
+        entsize: s.entsize,
+      });
+    }
+  }
+
+  const text = sections.find((s) => s.name === ".text");
+  const hasText = Boolean(text && text.size > 0);
+  const textBytes = hasText ? text!.size : null;
+
+  const symtab = sections.find((s) => s.name === ".symtab" || s.type === SHT_SYMTAB);
+  const dynsymSec = sections.find((s) => s.name === ".dynsym" || s.type === SHT_DYNSYM);
+  const dynstrSec = sections.find((s) => s.name === ".dynstr");
+  const dynamicSec = sections.find((s) => s.name === ".dynamic" || s.type === SHT_DYNAMIC);
+
+  const symEnt = is64 ? 24 : 16;
+  let symtabCount = 0;
+  if (symtab && (symtab.entsize || symEnt) > 0) {
+    const entsize = symtab.entsize || symEnt;
+    symtabCount = Math.floor(symtab.size / entsize);
+  }
+  let hygiene: SymtabHygiene = "stripped_clean";
+  if (symtab) {
+    hygiene = symtabCount <= SYMTAB_RESIDUAL_MAX ? "residual_stub" : "retained_symtab";
+  }
+
+  if (dynamicSec) {
+    dynamicOff = dynamicSec.offset;
+    dynamicSize = dynamicSec.size;
+  }
+
+  const dtNeeded: string[] = [];
+  let dynstr = Buffer.alloc(0);
+  let dynsymOff: number | null = dynsymSec ? dynsymSec.offset : null;
+  let dynsymSize = dynsymSec ? dynsymSec.size : 0;
+  let dynsymEnt = dynsymSec?.entsize || symEnt;
+
+  if (dynstrSec && dynstrSec.offset + dynstrSec.size <= source.size) {
+    dynstr = source.read(dynstrSec.offset, dynstrSec.size);
+  }
+
+  if (dynamicOff !== null && dynamicSize > 0 && dynamicOff + dynamicSize <= source.size) {
+    const dyn = source.read(dynamicOff, dynamicSize);
+    const ent = is64 ? 16 : 8;
+    const neededOffsets: number[] = [];
+    let strtabVaddr: number | null = null;
+    let strsz = 0;
+    let symtabVaddr: number | null = null;
+    let syment = dynsymEnt;
+    for (let p = 0; p + ent <= dyn.length; p += ent) {
+      const tag = is64 ? Number(dyn.readBigInt64LE(p)) : dyn.readInt32LE(p);
+      const val = is64 ? safeNumber(dyn.readBigUInt64LE(p + 8), "d_val") : dyn.readUInt32LE(p + 4);
+      if (tag === DT_NULL) break;
+      if (tag === DT_NEEDED) neededOffsets.push(val);
+      if (tag === DT_STRTAB) strtabVaddr = val;
+      if (tag === DT_STRSZ) strsz = val;
+      if (tag === DT_SYMTAB) symtabVaddr = val;
+      if (tag === DT_SYMENT) syment = val;
+    }
+    if (dynstr.length === 0 && strtabVaddr !== null) {
+      const strOff = vaddrToOffset(loads, strtabVaddr);
+      if (strOff !== null && strsz > 0 && strOff + strsz <= source.size) {
+        dynstr = source.read(strOff, strsz);
+      }
+    }
+    for (const off of neededOffsets) {
+      const name = cstring(dynstr, off);
+      if (name) dtNeeded.push(name);
+    }
+    if (dynsymOff === null && symtabVaddr !== null) {
+      dynsymOff = vaddrToOffset(loads, symtabVaddr);
+      dynsymEnt = syment || symEnt;
+    }
+  }
+
+  const definedExports: string[] = [];
+  const javaDefined: string[] = [];
+  const javaUndefined: string[] = [];
+  let jniOnLoad = false;
+  let dynsymCount = 0;
+
+  if (dynsymOff !== null && dynsymEnt > 0) {
+    if (dynsymSize === 0 && dynstr.length > 0) {
+      // If dynsym size is unknown, scan until dynstr or a reasonable cap.
+      dynsymSize = Math.min(source.size - dynsymOff, 16 * 1024 * 1024);
+    }
+    dynsymCount = Math.floor(dynsymSize / dynsymEnt);
+    for (let i = 0; i < dynsymCount; i++) {
+      const off = dynsymOff + i * dynsymEnt;
+      if (off + (is64 ? 24 : 16) > source.size) {
+        break;
+      }
+      const stName = readU32(source, off);
+      const stInfo = source.read(off + (is64 ? 4 : 12), 1)[0] ?? 0;
+      const stShndx = readU16(source, off + (is64 ? 6 : 14));
+      const bind = stInfo >> 4;
+      const typ = stInfo & 0xf;
+      const rawName = stripVersion(cstring(dynstr, stName));
+      if (!rawName) continue;
+      const defined = stShndx !== SHN_UNDEF;
+      const isFunc = typ === STT_FUNC || typ === STT_GNU_IFUNC;
+      const isExportBind = bind === STB_GLOBAL || bind === STB_WEAK;
+      if (rawName.startsWith("Java_")) {
+        if (defined && isFunc && isExportBind) {
+          javaDefined.push(rawName);
+        } else if (!defined) {
+          javaUndefined.push(rawName);
+        }
+      }
+      if (defined && isFunc && isExportBind) {
+        definedExports.push(rawName);
+        if (rawName === "JNI_OnLoad") {
+          jniOnLoad = true;
+        }
+      }
+    }
+  }
+
+  let density: number | "unknown" = "unknown";
+  if (hasText && textBytes && textBytes > 0) {
+    density = javaDefined.length / (textBytes / (1024 * 1024));
+  }
+
+  let abiMatch: boolean | null = null;
+  if (abi && ABI_EXPECT[abi]) {
+    const exp = ABI_EXPECT[abi]!;
+    abiMatch = exp.class === (is64 ? 64 : 32) && exp.machine === machine;
+  }
+
+  return {
+    class: is64 ? 64 : 32,
+    machine,
+    type,
+    abi,
+    abi_match: abiMatch,
+    loads,
+    pt_load_16kb: ptLoad,
+    text_bytes: textBytes,
+    has_text: hasText,
+    symtab_hygiene: hygiene,
+    symtab_count: symtabCount,
+    dynsym_count: dynsymCount,
+    dt_needed: dtNeeded,
+    jni_onload: jniOnLoad,
+    java_exports_defined: javaDefined,
+    java_exports_undefined: javaUndefined,
+    defined_exports: definedExports,
+    jni_density_per_mib_text: density,
+  };
+}
