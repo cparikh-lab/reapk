@@ -2,7 +2,9 @@
 
 `reapk` is an MIT-licensed, clean-room toolkit for defensive static structural inspection of Android APKs. It records formal Evidence v2 provenance and evaluates cross-layer release gates. It does not decompile applications, recover source, or search for vulnerabilities.
 
-Phase 1 covers the contract, a streaming CLI, policies, an agent skill, and tests. Tier scoring, `reapk advise`, and a web UI are out of scope for this release.
+The repository also keeps shared architecture learnings. Curated teardown notes live in `docs/teardowns/`. The static Architecture Explorer at `docs/explorer/index.html` lets engineers search those dossiers by app, form factor, tier, and release date.
+
+Phase 1 covers the contract, a streaming CLI, policies, an agent skill, and tests. Automated tier scoring and `reapk advise` are out of scope for this release.
 
 ## What it inspects
 
@@ -100,6 +102,19 @@ The five cross-layer gates are:
 `fixtures/baselines/rea_apk_benchmarks.json` is a read-only historical dataset. Its legacy Python `evidence_v2` records store free-text observations. `packages/contract` can inspect that format, and it does not rewrite those records into Evidence v2.
 
 `fixtures/baselines/rea_ab_ablation.json` records a byte-volume ablation in which filtered evidence was about 865 times smaller than unfiltered CLI dumps. That measurement is historical context for why Evidence v2 exists. It is not a runtime dependency.
+
+## Architecture Explorer and teardowns
+
+Open `docs/explorer/index.html` in a browser. The page is a zero-build static explorer powered by `docs/teardowns/catalog.json`. It includes search, a Mobile versus TV filter, editorial S/A/B/C/D tier badges, release dates, and click-to-inspect dossiers.
+
+Current dossiers:
+
+- ChatGPT `1.2026.356`: Valdi Rust + QuickJS + Skia runtime, 124 Zstandard `.valdimodule` files at about 5.7:1, and 95.27 MB stored DEX
+- Spotify Mobile `9.2.14.22`: 92.94 MB stored DEX and `liborbit-jni-spotify.so`
+- Spotify Android TV `9.2.8.2972`: 48.46 MB arm64 install, 16 KB ready, 47.2 KB Baseline Profile, editorial tier A-
+- YouTube for Android TV `8.08.300`: 132.78 MB `libchrobalt.so` Cobalt + Chromium 138 engine
+
+To add another APK, run `reapk inspect`, write a note under `docs/teardowns/`, and append an entry to the catalog. See `docs/teardowns/README.md`.
 
 ## Agent skill
 
