@@ -311,7 +311,7 @@ export function validatePolicy(value: unknown): ValidationResult {
   if (!isObject(value)) {
     return { ok: false, issues: [issue("$", "expected object")] };
   }
-  extraKeys(value, ["schema", "id", "version", "fail_closed", "checks"], "$", issues);
+  extraKeys(value, ["schema", "id", "version", "fail_closed", "checks", "thresholds"], "$", issues);
   requireKeys(value, ["schema", "id", "version", "fail_closed", "checks"], "$", issues);
   if (value.schema !== POLICY_SCHEMA) {
     issues.push(issue("$.schema", `expected ${POLICY_SCHEMA}`));
@@ -320,6 +320,19 @@ export function validatePolicy(value: unknown): ValidationResult {
   expectString(value.version, "$.version", issues, 1);
   if (typeof value.fail_closed !== "boolean") {
     issues.push(issue("$.fail_closed", "expected boolean"));
+  }
+  if ("thresholds" in value && value.thresholds !== undefined) {
+    if (!isObject(value.thresholds)) {
+      issues.push(issue("$.thresholds", "expected object"));
+    } else {
+      extraKeys(value.thresholds, ["dex_index_warn", "dex_index_ceiling"], "$.thresholds", issues);
+      if ("dex_index_warn" in value.thresholds && value.thresholds.dex_index_warn !== undefined) {
+        expectInteger(value.thresholds.dex_index_warn, "$.thresholds.dex_index_warn", issues, 0);
+      }
+      if ("dex_index_ceiling" in value.thresholds && value.thresholds.dex_index_ceiling !== undefined) {
+        expectInteger(value.thresholds.dex_index_ceiling, "$.thresholds.dex_index_ceiling", issues, 1);
+      }
+    }
   }
   if (Array.isArray(value.checks)) {
     if (value.checks.length < 1) {

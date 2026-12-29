@@ -33,37 +33,42 @@ function cstrings(names) {
 }
 
 function dynsym64(entries, strOff) {
-  const out = [Buffer.alloc(24)];
-  for (const e of entries) {
+  const buf = Buffer.alloc((entries.length + 1) * 24);
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const off = (i + 1) * 24;
     const info = ((e.bind ?? 1) << 4) | (e.type ?? 2);
-    out.push(
-      Buffer.concat([
-        u32(strOff[e.name] ?? 0),
-        Buffer.from([info, 0]),
-        u16(e.defined === false ? 0 : 1),
-        u64(e.value ?? 0x1000),
-        u64(e.size ?? 16),
-      ]),
-    );
+    buf.writeUInt32LE(strOff[e.name] ?? 0, off);
+    buf[off + 4] = info;
+    buf.writeUInt16LE(e.defined === false ? 0 : 1, off + 6);
+    buf.writeBigUInt64LE(BigInt(e.value ?? 0x1000), off + 8);
+    buf.writeBigUInt64LE(BigInt(e.size ?? 16), off + 16);
   }
-  return Buffer.concat(out);
+  return buf;
 }
 
 function dynsym32(entries, strOff) {
-  const out = [Buffer.alloc(16)];
-  for (const e of entries) {
+  const buf = Buffer.alloc((entries.length + 1) * 16);
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    const off = (i + 1) * 16;
     const info = ((e.bind ?? 1) << 4) | (e.type ?? 2);
-    out.push(
-      Buffer.concat([
-        u32(strOff[e.name] ?? 0),
-        u32(e.value ?? 0x1000),
-        u32(e.size ?? 16),
-        Buffer.from([info, 0]),
-        u16(e.defined === false ? 0 : 1),
-      ]),
-    );
+    buf.writeUInt32LE(strOff[e.name] ?? 0, off);
+    buf.writeUInt32LE(e.value ?? 0x1000, off + 4);
+    buf.writeUInt32LE(e.size ?? 16, off + 8);
+    buf[off + 12] = info;
+    buf.writeUInt16LE(e.defined === false ? 0 : 1, off + 14);
   }
-  return Buffer.concat(out);
+  return buf;
+}
+
+function sysvHash(nchain) {
+  const nbucket = 1;
+  const buf = Buffer.alloc(8 + nbucket * 4 + nchain * 4);
+  buf.writeUInt32LE(nbucket, 0);
+  buf.writeUInt32LE(nchain, 4);
+  buf.writeUInt32LE(nchain > 1 ? 1 : 0, 8);
+  return buf;
 }
 
 export function buildElf(opts = {}) {
@@ -78,6 +83,7 @@ export function buildElf(opts = {}) {
   const undefinedJava = opts.undefinedJava ?? [];
   const symtabCount = opts.symtabCount ?? 0;
   const includeJniOnLoad = opts.jniOnLoad === true;
+  const sectionless = opts.sectionless === true;
 
   const dynNames = [...needed];
   const dynEntries = [];
@@ -95,6 +101,7 @@ export function buildElf(opts = {}) {
   }
   const { blob: dynstr, offsets } = cstrings(dynNames);
   const dynsym = is64 ? dynsym64(dynEntries, offsets) : dynsym32(dynEntries, offsets);
+  const hash = sysvHash(dynEntries.length + 1);
 
   const shNames = ["", ".dynstr", ".dynsym", ".dynamic", ".text", ".symtab", ".strtab", ".shstrtab"];
   const { blob: shstrtab, offsets: shOff } = cstrings(shNames.filter(Boolean));
@@ -111,10 +118,12 @@ export function buildElf(opts = {}) {
   const dynsymOff = cursor;
   cursor += dynsym.length;
   cursor = align(cursor, 8);
+  const hashOff = cursor;
+  cursor += hash.length;
+  cursor = align(cursor, 8);
 
   const dynEntSize = is64 ? 16 : 8;
-  const dynamicCount = needed.length + 4; // STRTAB, SYMTAB, STRSZ, SYMENT? we'll write needed + null + a few
-  const dynamicSize = (needed.length + 5) * dynEntSize;
+  const dynamicSize = (needed.length + 6) * dynEntSize;
   const dynamicOff = cursor;
   cursor += dynamicSize;
   cursor = align(cursor, 16);
@@ -135,9 +144,9 @@ export function buildElf(opts = {}) {
   const shstrOff = cursor;
   cursor += shstrtab.length;
   cursor = align(cursor, 8);
-  const shoff = cursor;
+  const shoff = sectionless ? 0 : cursor;
 
-  const fileSize = shoff + shentsize * 8;
+  const fileSize = sectionless ? cursor : shoff + shentsize * 8;
   const buf = Buffer.alloc(fileSize);
 
   buf[0] = 0x7f;
@@ -157,9 +166,9 @@ export function buildElf(opts = {}) {
     buf.writeUInt16LE(ehsize, 52);
     buf.writeUInt16LE(phentsize, 54);
     buf.writeUInt16LE(phnum, 56);
-    buf.writeUInt16LE(shentsize, 58);
-    buf.writeUInt16LE(8, 60);
-    buf.writeUInt16LE(7, 62);
+    buf.writeUInt16LE(sectionless ? 0 : shentsize, 58);
+    buf.writeUInt16LE(sectionless ? 0 : 8, 60);
+    buf.writeUInt16LE(sectionless ? 0 : 7, 62);
   } else {
     buf.writeUInt32LE(0, 24);
     buf.writeUInt32LE(ehsize, 28);
@@ -167,9 +176,9 @@ export function buildElf(opts = {}) {
     buf.writeUInt16LE(ehsize, 40);
     buf.writeUInt16LE(phentsize, 42);
     buf.writeUInt16LE(phnum, 44);
-    buf.writeUInt16LE(shentsize, 46);
-    buf.writeUInt16LE(8, 48);
-    buf.writeUInt16LE(7, 50);
+    buf.writeUInt16LE(sectionless ? 0 : shentsize, 46);
+    buf.writeUInt16LE(sectionless ? 0 : 8, 48);
+    buf.writeUInt16LE(sectionless ? 0 : 7, 50);
   }
 
   function writePh(index, type, offset, vaddr, filesz, memsz, alignVal) {
@@ -200,6 +209,7 @@ export function buildElf(opts = {}) {
 
   dynstr.copy(buf, dynstrOff);
   dynsym.copy(buf, dynsymOff);
+  hash.copy(buf, hashOff);
 
   let dp = dynamicOff;
   function writeDyn(tag, val) {
@@ -216,6 +226,7 @@ export function buildElf(opts = {}) {
   for (const name of needed) {
     writeDyn(1, offsets[name]);
   }
+  writeDyn(4, hashOff + vaddrBias);
   writeDyn(5, dynstrOff + vaddrBias); // DT_STRTAB uses vaddr; our LOAD maps offset->vaddr with bias, and LOAD starts at 0 so vaddr = offset + bias only if we set p_vaddr = bias and p_offset = 0. Then vaddr of dynstr is dynstrOff + bias.
   writeDyn(6, dynsymOff + vaddrBias);
   writeDyn(10, dynstr.length);
@@ -250,26 +261,23 @@ export function buildElf(opts = {}) {
     }
   }
 
-  writeSh(0, "", 0, 0, 0, 0, 0);
-  writeSh(1, ".dynstr", 3, dynstrOff, dynstr.length, 0, 0);
-  writeSh(2, ".dynsym", 11, dynsymOff, dynsym.length, 1, is64 ? 24 : 16);
-  writeSh(3, ".dynamic", 6, dynamicOff, dynamicSize, 1, dynEntSize);
-  writeSh(4, ".text", 1, textOff, textBytes, 0, 0);
-  writeSh(5, ".symtab", 2, symtabOff, symtabSize, 6, symEnt);
-  writeSh(6, ".strtab", 3, strtabOff, strtab.length, 0, 0);
-  writeSh(7, ".shstrtab", 3, shstrOff, shstrtab.length, 0, 0);
+  if (!sectionless) {
+    writeSh(0, "", 0, 0, 0, 0, 0);
+    writeSh(1, ".dynstr", 3, dynstrOff, dynstr.length, 0, 0);
+    writeSh(2, ".dynsym", 11, dynsymOff, dynsym.length, 1, is64 ? 24 : 16);
+    writeSh(3, ".dynamic", 6, dynamicOff, dynamicSize, 1, dynEntSize);
+    writeSh(4, ".text", 1, textOff, textBytes, 0, 0);
+    writeSh(5, ".symtab", 2, symtabOff, symtabSize, 6, symEnt);
+    writeSh(6, ".strtab", 3, strtabOff, strtab.length, 0, 0);
+    writeSh(7, ".shstrtab", 3, shstrOff, shstrtab.length, 0, 0);
 
-  if (symtabCount === 0) {
-    // Mark .symtab size 0 but keep the section so hygiene tests can also omit it.
-  }
-  if (opts.omitSymtab) {
-    // Zero the section type so parser treats it as absent by name still present.
-    // Better: rename by clearing size and type and name? Parser looks for .symtab name OR SHT_SYMTAB.
-    const off = shoff + 5 * shentsize;
-    buf.writeUInt32LE(0, off); // empty name
-    buf.writeUInt32LE(0, off + 4);
-    if (is64) buf.writeBigUInt64LE(0n, off + 32);
-    else buf.writeUInt32LE(0, off + 20);
+    if (opts.omitSymtab) {
+      const off = shoff + 5 * shentsize;
+      buf.writeUInt32LE(0, off);
+      buf.writeUInt32LE(0, off + 4);
+      if (is64) buf.writeBigUInt64LE(0n, off + 32);
+      else buf.writeUInt32LE(0, off + 20);
+    }
   }
 
   return buf;

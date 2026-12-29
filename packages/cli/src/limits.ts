@@ -19,6 +19,7 @@ export const DEFAULT_LIMITS: AnalyzerLimits = {
 };
 
 export const PAGE_16KB = 16384;
-export const DEX_INDEX_WARN = 65532;
-export const DEX_INDEX_CEILING = 65535;
+export const DEX_INDEX_WARN = 60000;
+/** Maximum legal count for 16-bit DEX ids (indices 0..65535). */
+export const DEX_INDEX_CEILING = 65536;
 export const SYMTAB_RESIDUAL_MAX = 16;

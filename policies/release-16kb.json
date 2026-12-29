@@ -1,8 +1,12 @@
 {
   "schema": "reapk.policy/1.0",
   "id": "release-16kb",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "fail_closed": true,
+  "thresholds": {
+    "dex_index_warn": 60000,
+    "dex_index_ceiling": 65536
+  },
   "checks": [
     { "id": "sixteen_kb_readiness", "required": true, "fail_on": ["fail", "unknown"] },
     { "id": "dex_budget_headroom", "required": true, "fail_on": ["fail", "unknown"] },

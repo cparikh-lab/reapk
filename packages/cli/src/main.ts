@@ -16,6 +16,7 @@ import { buildAtlas, verifyAtlas } from "./atlas.js";
 import { diffEvidence } from "./diff.js";
 import { evaluatePolicy, policyExitCode } from "./gates.js";
 import { inspectApk, queryEvidence } from "./inspect.js";
+import { DEFAULT_LIMITS } from "./limits.js";
 import { ZipError } from "./parsers/zip.js";
 import { AxmlError } from "./parsers/axml.js";
 import { DexError } from "./parsers/dex.js";
@@ -39,10 +40,10 @@ function stdoutJson(value: unknown): void {
 function usageText(): string {
   return `reapk 0.1.0
 Usage:
-  reapk inspect <apk>
-  reapk query <apk> --layer <layer> [--metric <metric>]
+  reapk inspect <apk> [--base <base.apk>]
+  reapk query <apk> --layer <layer> [--metric <metric>] [--base <base.apk>]
   reapk validate <evidence.json>
-  reapk gate <evidence.json> --policy <policy.json>
+  reapk gate <evidence.json|apk> --policy <policy.json> [--base <base.apk>]
   reapk diff <a.json> <b.json>
   reapk atlas build --output <snapshot.json> <evidence.json...>
   reapk atlas verify <snapshot.json>
@@ -83,10 +84,20 @@ function failInvalid(err: unknown): never {
   process.exit(EXIT_INVALID);
 }
 
-function cmdInspect(apk: string | undefined): void {
-  if (!apk) usage();
+function inspectOptions(args: string[]): { baseApk?: string } {
+  const baseApk = parseFlag(args, "--base");
+  return baseApk ? { baseApk } : {};
+}
+
+function looksLikeJsonPath(path: string): boolean {
+  return path.endsWith(".json");
+}
+
+function cmdInspect(args: string[]): void {
+  const apk = args[0];
+  if (!apk || apk.startsWith("--")) usage();
   try {
-    const evidence = inspectApk(apk);
+    const evidence = inspectApk(apk, DEFAULT_LIMITS, inspectOptions(args));
     stdoutJson(evidence);
   } catch (err) {
     failInvalid(err);
@@ -97,14 +108,14 @@ function cmdQuery(args: string[]): void {
   const apk = args[0];
   const layer = parseFlag(args, "--layer");
   const metric = parseFlag(args, "--metric");
-  if (!apk || !layer) usage();
+  if (!apk || apk.startsWith("--") || !layer) usage();
   const allowed = ["zip", "manifest", "dex", "elf", "containers"];
   if (!allowed.includes(layer)) {
     stderr(`unknown layer ${layer}`);
     process.exit(EXIT_USAGE);
   }
   try {
-    const evidence = inspectApk(apk);
+    const evidence = inspectApk(apk, DEFAULT_LIMITS, inspectOptions(args));
     const result = queryEvidence(evidence, layer, metric);
     stdoutJson({
       schema: evidence.schema,
@@ -152,15 +163,29 @@ function cmdValidate(path: string | undefined): void {
 }
 
 function cmdGate(args: string[]): void {
-  const evidencePath = args[0];
+  const target = args[0];
   const policyPath = parseFlag(args, "--policy");
-  if (!evidencePath || !policyPath) usage();
-  const evidenceRaw = readJson(evidencePath);
+  const baseApk = parseFlag(args, "--base");
+  if (!target || target.startsWith("--") || !policyPath) usage();
   const policyRaw = readJson(policyPath);
   const policyValid = validatePolicy(policyRaw);
   if (!policyValid.ok) {
     stderr(policyValid.issues.map((i) => `${i.path}: ${i.message}`).join("\n"));
     process.exit(EXIT_INVALID);
+  }
+  let evidenceRaw: unknown;
+  if (looksLikeJsonPath(target)) {
+    if (baseApk) {
+      stderr("--base requires an APK target for gate");
+      process.exit(EXIT_USAGE);
+    }
+    evidenceRaw = readJson(target);
+  } else {
+    try {
+      evidenceRaw = inspectApk(target, DEFAULT_LIMITS, baseApk ? { baseApk } : {});
+    } catch (err) {
+      failInvalid(err);
+    }
   }
   const evidenceValid = validateEvidence(evidenceRaw);
   if (!evidenceValid.ok) {
@@ -249,7 +274,7 @@ function main(argv: string[]): void {
     usage();
   }
   if (cmd === "inspect") {
-    cmdInspect(args[1]);
+    cmdInspect(args.slice(1));
     return;
   }
   if (cmd === "query") {

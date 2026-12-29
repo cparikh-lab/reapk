@@ -109,12 +109,18 @@ export interface PolicyCheck {
   fail_on: GateStatus[];
 }
 
+export interface PolicyThresholds {
+  dex_index_warn?: number;
+  dex_index_ceiling?: number;
+}
+
 export interface Policy {
   schema: typeof POLICY_SCHEMA;
   id: string;
   version: string;
   fail_closed: boolean;
   checks: PolicyCheck[];
+  thresholds?: PolicyThresholds;
 }
 
 export interface GateCheckResult {

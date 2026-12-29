@@ -10,7 +10,7 @@ The analyzer reads an APK as a ZIP archive and reports:
 
 - ZIP layout, including ZIP32 and ZIP64 central directories, stored versus deflated entries, and 16 KB data-offset alignment for stored native libraries
 - Binary `AndroidManifest.xml` fields: package, versionCode, versionName, minSdkVersion, targetSdkVersion, `extractNativeLibs`, and Android TV markers
-- DEX headers for root `classes*.dex` files and asset DEX files, kept distinct, including 16-bit symbol counts and remaining headroom to 65,535
+- DEX headers for root `classes*.dex` files and asset DEX files, kept distinct, including 16-bit symbol counts and remaining headroom to 65,536
 - ELF32 and ELF64 libraries for every ABI, including `PT_LOAD` 16 KB checks, `.symtab` hygiene, `DT_NEEDED`, `JNI_OnLoad`, and defined `Java_*` exports
 - Inferred container and framework markers such as Superpack, Flutter, React Native/Hermes, and Unity
 
@@ -41,14 +41,16 @@ node packages/cli/dist/cli/src/main.js inspect path/to/app.apk
 ## CLI
 
 ```text
-reapk inspect <apk>
-reapk query <apk> --layer <layer> [--metric <metric>]
+reapk inspect <apk> [--base <base.apk>]
+reapk query <apk> --layer <layer> [--metric <metric>] [--base <base.apk>]
 reapk validate <evidence.json>
-reapk gate <evidence.json> --policy <policy.json>
+reapk gate <evidence.json|apk> --policy <policy.json> [--base <base.apk>]
 reapk diff <a.json> <b.json>
 reapk atlas build --output <snapshot.json> <evidence.json...>
 reapk atlas verify <snapshot.json>
 ```
+
+`--base` supplies the base APK when inspecting a config split that omits `extractNativeLibs`. The split then inherits that value from the base manifest.
 
 Exit codes:
 
@@ -88,7 +90,7 @@ Atlas snapshots are immutable indexes. Evidence record SHA-256 values are stored
 The five cross-layer gates are:
 
 1. 16 KB readiness (`extractNativeLibs`, stored ZIP alignment, ELF64 `PT_LOAD`)
-2. DEX budget headroom (warn at 65,532, ceiling 65,535)
+2. DEX budget headroom (warn at 60,000, legal ceiling 65,536; partial DEX parse coverage fails closed)
 3. JNI consistency
 4. Native hygiene
 5. Container coverage

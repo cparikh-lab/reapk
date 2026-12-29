@@ -1,6 +1,6 @@
 {
   "schema": "reapk.detectors.containers/1.0",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "notes": "Markers are inferred from ZIP names and selected ELF exports. A match never proves that nested native payloads were unpacked or inspected.",
   "detectors": [
     {
@@ -9,8 +9,23 @@
       "markers": [
         { "kind": "zip_basename", "value": "libsuperpack.so" },
         { "kind": "zip_basename", "value": "libs.so" },
+        { "kind": "zip_basename", "value": "libs.spo" },
+        { "kind": "zip_glob", "value": "assets/lib/libs.spo" },
+        { "kind": "zip_glob", "value": "assets/lib/*.spk.*" },
+        { "kind": "zip_glob", "value": "assets/**/*.spk.xz" },
+        { "kind": "zip_glob", "value": "assets/**/*.spk.zst" },
+        { "kind": "zip_glob", "value": "*.hbc.spk.*" },
+        { "kind": "zip_glob", "value": "lib/*/libs.so" },
         { "kind": "elf_export", "value": "_superpack_archive_start" },
         { "kind": "elf_export", "value": "_superpack_archive_end" }
+      ]
+    },
+    {
+      "id": "valdi",
+      "label": "inferred",
+      "markers": [
+        { "kind": "zip_glob", "value": "assets/*.valdimodule" },
+        { "kind": "zip_suffix", "value": ".valdimodule" }
       ]
     },
     {

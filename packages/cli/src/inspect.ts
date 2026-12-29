@@ -15,8 +15,8 @@ import {
   type Subject,
 } from "../../contract/src/index.js";
 import { DEFAULT_LIMITS, type AnalyzerLimits } from "./limits.js";
-import { parseAndroidManifest } from "./parsers/axml.js";
-import { detectContainers, loadDetectorCatalog } from "./parsers/containers.js";
+import { parseAndroidManifest, type ManifestInfo } from "./parsers/axml.js";
+import { detectContainers, isPackedNativeContainerName, loadDetectorCatalog } from "./parsers/containers.js";
 import { isAssetDexName, isRootDexName, parseDexHeader } from "./parsers/dex.js";
 import { parseAbiFromPath, parseElf } from "./parsers/elf.js";
 import {
@@ -40,6 +40,16 @@ export class InspectError extends Error {
     this.name = "InspectError";
   }
 }
+
+export interface InspectOptions {
+  baseApk?: string;
+}
+
+export type ExtractNativeLibsOrigin =
+  | "declared"
+  | "inherited_from_base"
+  | "not_declared_in_split"
+  | "absent";
 
 function obs(
   metric: string,
@@ -77,7 +87,28 @@ function analyzerConfigHash(limits: AnalyzerLimits, catalogVersion: string): str
   });
 }
 
-export function inspectApk(apkPath: string, limits: AnalyzerLimits = DEFAULT_LIMITS): EvidenceV2 {
+function readManifestFromApk(apkPath: string, limits: AnalyzerLimits): ManifestInfo {
+  const archive = openZip(apkPath, limits);
+  try {
+    const byName = lastEntriesByName(archive.entries);
+    const manifestEntry = byName.get("AndroidManifest.xml");
+    if (!manifestEntry) {
+      throw new InspectError(`AndroidManifest.xml is missing from ${apkPath}`);
+    }
+    if (manifestEntry.uncompressed_bytes > limits.max_manifest_bytes) {
+      throw new InspectError("manifest exceeds size limit");
+    }
+    return parseAndroidManifest(inflateEntry(archive, manifestEntry, limits));
+  } finally {
+    closeZip(archive);
+  }
+}
+
+export function inspectApk(
+  apkPath: string,
+  limits: AnalyzerLimits = DEFAULT_LIMITS,
+  options: InspectOptions = {},
+): EvidenceV2 {
   const root = findProjectRoot();
   const catalog = loadDetectorCatalog(root);
   const archive = openZip(apkPath, limits);
@@ -146,17 +177,53 @@ export function inspectApk(apkPath: string, limits: AnalyzerLimits = DEFAULT_LIM
         observations.push(obs("manifest.version_code", ms, manifest.version_code, null, "measured"));
         observations.push(obs("manifest.min_sdk", ms, manifest.min_sdk, null, "measured"));
         observations.push(obs("manifest.target_sdk", ms, manifest.target_sdk, null, "measured"));
-        observations.push(obs("manifest.extract_native_libs", ms, manifest.extract_native_libs, null, "measured"));
+        observations.push(obs("manifest.split_name", ms, manifest.split_name, null, "measured"));
+        observations.push(obs("manifest.is_split_apk", ms, manifest.is_split_apk, null, "derived"));
+        let extractNativeLibs = manifest.extract_native_libs;
+        let extractOrigin: ExtractNativeLibsOrigin =
+          extractNativeLibs === null ? (manifest.is_split_apk ? "not_declared_in_split" : "absent") : "declared";
+        let extractBasis: "measured" | "derived" = "measured";
+        if (extractNativeLibs === null && options.baseApk) {
+          const baseManifest = readManifestFromApk(options.baseApk, limits);
+          if (baseManifest.extract_native_libs !== null) {
+            extractNativeLibs = baseManifest.extract_native_libs;
+            extractOrigin = "inherited_from_base";
+            extractBasis = "derived";
+          }
+        }
+        observations.push(obs("manifest.extract_native_libs", ms, extractNativeLibs, null, extractBasis));
+        observations.push(obs("manifest.extract_native_libs_origin", ms, extractOrigin, null, "derived"));
         observations.push(obs("manifest.leanback", ms, manifest.leanback, null, "measured"));
         observations.push(obs("manifest.live_tv", ms, manifest.live_tv, null, "measured"));
         observations.push(obs("manifest.leanback_launcher", ms, manifest.leanback_launcher, null, "measured"));
         manifestCoverage = coverage("complete", 1, 1);
-        if (manifest.extract_native_libs === null) {
+        if (extractOrigin === "not_declared_in_split") {
+          limitations.push({
+            code: "MANIFEST_EXTRACT_NATIVE_LIBS_NOT_DECLARED_IN_SPLIT",
+            message:
+              "This APK is a split and does not declare extractNativeLibs. Android inherits the value from the base APK. Supply --base to resolve it.",
+            layers: ["manifest"],
+            observation_ids: [
+              observationId("manifest.extract_native_libs", "manifest", "AndroidManifest.xml"),
+              observationId("manifest.extract_native_libs_origin", "manifest", "AndroidManifest.xml"),
+            ],
+          });
+        } else if (extractOrigin === "absent") {
           limitations.push({
             code: "MANIFEST_EXTRACT_NATIVE_LIBS_ABSENT",
             message: "extractNativeLibs was not present in the binary manifest. Default packaging behavior is not assumed.",
             layers: ["manifest"],
             observation_ids: [observationId("manifest.extract_native_libs", "manifest", "AndroidManifest.xml")],
+          });
+        } else if (extractOrigin === "inherited_from_base") {
+          limitations.push({
+            code: "MANIFEST_EXTRACT_NATIVE_LIBS_INHERITED_FROM_BASE",
+            message: "extractNativeLibs was inherited from the supplied base APK because this split did not declare it.",
+            layers: ["manifest"],
+            observation_ids: [
+              observationId("manifest.extract_native_libs", "manifest", "AndroidManifest.xml"),
+              observationId("manifest.extract_native_libs_origin", "manifest", "AndroidManifest.xml"),
+            ],
           });
         }
       } catch (err) {
@@ -277,9 +344,11 @@ export function inspectApk(apkPath: string, limits: AnalyzerLimits = DEFAULT_LIM
         observations.push(obs("elf.library.abi", es, elf.abi, null, "derived"));
         observations.push(obs("elf.library.abi_match", es, elf.abi_match, null, "derived"));
         observations.push(obs("elf.library.pt_load_16kb", es, elf.pt_load_16kb, null, "derived"));
+        observations.push(obs("elf.library.section_headers_present", es, elf.section_headers_present, null, "derived"));
         observations.push(obs("elf.library.symtab_hygiene", es, elf.symtab_hygiene, null, "derived"));
         observations.push(obs("elf.library.symtab_count", es, elf.symtab_count, "symbols", "measured"));
-        observations.push(obs("elf.library.dynsym_count", es, elf.dynsym_count, "symbols", "measured"));
+        observations.push(obs("elf.library.dynsym_count", es, elf.dynsym_count_known ? elf.dynsym_count : null, "symbols", "measured"));
+        observations.push(obs("elf.library.dynsym_count_known", es, elf.dynsym_count_known, null, "derived"));
         observations.push(obs("elf.library.dt_needed", es, elf.dt_needed, null, "measured"));
         observations.push(obs("elf.library.jni_onload", es, elf.jni_onload, null, "measured"));
         observations.push(obs("elf.library.java_exports_defined_count", es, elf.java_exports_defined.length, "symbols", "derived"));
@@ -294,7 +363,25 @@ export function inspectApk(apkPath: string, limits: AnalyzerLimits = DEFAULT_LIM
             observation_ids: [observationId("elf.library.jni_density_per_mib_text", "elf", entry.name)],
           });
         }
-        allExports.push(...elf.defined_exports);
+        if (!elf.section_headers_present) {
+          limitations.push({
+            code: "ELF_SECTION_HEADERS_ABSENT",
+            message: `${entry.name} has no usable section headers, so .symtab and .debug_* absence cannot be verified. Strip hygiene is unknown.`,
+            layers: ["elf"],
+            observation_ids: [observationId("elf.library.symtab_hygiene", "elf", entry.name)],
+          });
+        }
+        if (!elf.dynsym_count_known) {
+          limitations.push({
+            code: "ELF_DYNSYM_COUNT_UNKNOWN",
+            message: `${entry.name} dynamic symbol count could not be derived from section headers or hash tables.`,
+            layers: ["elf"],
+            observation_ids: [observationId("elf.library.dynsym_count", "elf", entry.name)],
+          });
+        }
+        for (const exportName of elf.defined_exports) {
+          allExports.push(exportName);
+        }
         elfInspected += 1;
       } catch (err) {
         elfFailed.push(`${entry.name}: ${err instanceof Error ? err.message : "parse failed"}`);
@@ -328,20 +415,31 @@ export function inspectApk(apkPath: string, limits: AnalyzerLimits = DEFAULT_LIM
         "derived",
       ),
     );
-    const nativeCoverageComplete = hits.length === 0 && elfFailed.length === 0;
+    const packedNative = names.filter((n) => isPackedNativeContainerName(n));
+    observations.push(obs("container.packed_native_uninspected", apkSubject, packedNative.length > 0, null, "derived"));
+    observations.push(obs("container.packed_native_names", apkSubject, packedNative, null, "derived"));
+    const nativeCoverageComplete = hits.length === 0 && elfFailed.length === 0 && packedNative.length === 0;
     observations.push(obs("container.native_coverage_complete", apkSubject, nativeCoverageComplete, null, "derived"));
     for (const hit of hits) {
       const cs: Subject = { kind: "container", id: hit.id };
       observations.push(obs("container.hit.label", cs, hit.label, null, "derived"));
       observations.push(obs("container.hit.markers", cs, hit.matched_markers, null, "derived"));
     }
-    if (hits.length > 0) {
+    if (hits.length > 0 || packedNative.length > 0) {
       limitations.push({
         code: "CONTAINER_UNINSPECTED",
         message:
           "One or more inferred native containers or frameworks were detected. Nested payloads were not unpacked, so native coverage is incomplete.",
         layers: ["containers", "elf"],
         observation_ids: [observationId("container.native_coverage_complete", "apk", sha)],
+      });
+    }
+    if (packedNative.length > 0) {
+      limitations.push({
+        code: "PACKED_NATIVE_CONTAINER_UNINSPECTED",
+        message: `Packed native library containers were found (${packedNative.join(", ")}). Inner ELF libraries were not inspected statically.`,
+        layers: ["containers", "elf"],
+        observation_ids: [observationId("container.packed_native_uninspected", "apk", sha)],
       });
     }
     limitations.push({

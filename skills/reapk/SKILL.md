@@ -18,10 +18,10 @@ This skill covers packaging, manifest, DEX headers, ELF structure, inferred cont
 ## Default workflow
 
 1. Prefer an existing Evidence v2 JSON record when one is already available.
-2. If you must inspect an APK, run `reapk inspect <apk>` and keep the JSON record.
+2. If you must inspect an APK, run `reapk inspect <apk>` and keep the JSON record. For a config split that omits `extractNativeLibs`, add `--base <base.apk>`.
 3. For a narrow question, run `reapk query <apk> --layer <layer> [--metric <metric>]` instead of dumping the full record into context.
 4. Validate records with `reapk validate <evidence.json>` before gating, diffing, or atlas publication.
-5. Evaluate release policy with `reapk gate <evidence.json> --policy policies/release-16kb.json`.
+5. Evaluate release policy with `reapk gate <evidence.json> --policy policies/release-16kb.json`. `reapk gate` also accepts an APK path, and `--base` when the target is a split APK.
 6. Always copy `limitations[]` into your answer. A missing limitation is a reporting error.
 
 Do not start with `unzip -l`, `readelf`, `strings`, or `nm` when Evidence v2 or `reapk query` can answer the question. Those raw dumps are a fallback for unfamiliar formats that the current parsers do not model.
@@ -65,7 +65,9 @@ Useful metrics are listed in `references/metrics.md`. Gate behavior is listed in
 - `method_ids_size` counts method references, not unique defined methods. Summing across multidex overcounts unique methods.
 - Count only defined `Java_*` dynamic exports. Undefined `Java_*` symbols are imports or unresolved names.
 - If `.text` is absent, JNI density is `unknown`. Never rewrite that value as `0`.
-- `.symtab` hygiene is `stripped_clean`, `residual_stub` (16 or fewer entries), or `retained_symtab`.
+- `.symtab` hygiene is `stripped_clean`, `residual_stub` (16 or fewer entries), `retained_symtab`, or `unknown` when section headers are missing.
+- DEX `method_ids`, `field_ids`, `type_ids`, and `proto_ids` may legally reach 65,536. `string_ids` is a uint32 count and may exceed 65,535.
+- Partial DEX parse coverage cannot produce a `dex_budget_headroom` pass. Packed native containers such as `assets/lib/libs.spo` keep `release-16kb` from passing.
 - Inspect every ABI directory. Do not treat the largest arm64 library as the whole native set.
 - Container hits are inferred. If Superpack, Flutter, React Native/Hermes, Unity, or another catalog marker is present, do not claim full native coverage.
 - 16 KB readiness combines manifest `extractNativeLibs`, stored ZIP data-offset alignment, and ELF64 `PT_LOAD` congruence. A single layer is not enough.

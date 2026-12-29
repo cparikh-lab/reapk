@@ -11,6 +11,14 @@ import {
 } from "../../contract/src/index.js";
 import { DEX_INDEX_CEILING, DEX_INDEX_WARN } from "./limits.js";
 
+function dexWarnThreshold(policy?: Policy): number {
+  return policy?.thresholds?.dex_index_warn ?? DEX_INDEX_WARN;
+}
+
+function dexCeiling(policy?: Policy): number {
+  return policy?.thresholds?.dex_index_ceiling ?? DEX_INDEX_CEILING;
+}
+
 function observationsByMetric(evidence: EvidenceV2, metric: string): Observation[] {
   return evidence.observations.filter((o) => o.metric === metric);
 }
@@ -69,16 +77,31 @@ export function checkHashesMatch(evidence: EvidenceV2): GateCheckResult {
 
 export function checkSixteenKb(evidence: EvidenceV2): GateCheckResult {
   const extract = firstValue(evidence, "manifest.extract_native_libs");
+  const origin = firstValue(evidence, "manifest.extract_native_libs_origin");
+  const packed = firstValue(evidence, "container.packed_native_uninspected");
   const elf64 = evidence.observations.filter((o) => o.metric === "elf.library.class" && o.value === 64);
   const pt = evidence.observations.filter((o) => o.metric === "elf.library.pt_load_16kb");
   const storedAlign = evidence.observations.filter((o) => o.metric === "zip.entry.stored_aligned_16kb");
-  const related = [...(extract ? [extract] : []), ...pt, ...storedAlign];
+  const related = [...(extract ? [extract] : []), ...(origin ? [origin] : []), ...(packed ? [packed] : []), ...pt, ...storedAlign];
 
-  if (!extract || extract.value === null) {
+  if (packed?.value === true) {
     return {
       id: "sixteen_kb_readiness",
       status: "unknown",
-      message: "extractNativeLibs is missing, so 16 KB ZIP extraction policy cannot be decided.",
+      message:
+        "A packed native library container is present and its inner ELF libraries cannot be inspected statically, so 16 KB readiness cannot pass.",
+      observation_ids: idsOf(related),
+    };
+  }
+
+  if (!extract || extract.value === null) {
+    const splitMissing = origin?.value === "not_declared_in_split";
+    return {
+      id: "sixteen_kb_readiness",
+      status: "unknown",
+      message: splitMissing
+        ? "extractNativeLibs is not declared in this split APK. Supply --base so the value can be inherited from the base APK."
+        : "extractNativeLibs is missing, so 16 KB ZIP extraction policy cannot be decided.",
       observation_ids: idsOf(related),
     };
   }
@@ -141,17 +164,32 @@ export function checkSixteenKb(evidence: EvidenceV2): GateCheckResult {
   };
 }
 
-export function checkDexBudget(evidence: EvidenceV2): GateCheckResult {
+export function checkDexBudget(evidence: EvidenceV2, policy?: Policy): GateCheckResult {
   const rootDex = evidence.observations.filter((o) => o.metric === "dex.file.role" && o.value === "root");
-  if (evidence.coverage.dex.status === "failed" || evidence.coverage.dex.status === "unknown") {
+  const rootCount = firstValue(evidence, "dex.root.count");
+  const parseFailed = evidence.limitations.some((lim) => lim.code === "DEX_PARSE_FAILED");
+  if (
+    evidence.coverage.dex.status === "failed" ||
+    evidence.coverage.dex.status === "unknown" ||
+    evidence.coverage.dex.status === "partial" ||
+    parseFailed
+  ) {
     return {
       id: "dex_budget_headroom",
       status: "unknown",
-      message: "DEX coverage is incomplete.",
-      observation_ids: [],
+      message: "DEX coverage is incomplete because one or more DEX files failed to parse.",
+      observation_ids: idsOf(rootDex),
     };
   }
   if (rootDex.length === 0) {
+    if (rootCount && typeof rootCount.value === "number" && rootCount.value > 0) {
+      return {
+        id: "dex_budget_headroom",
+        status: "unknown",
+        message: "Root DEX files were present but none were inspected.",
+        observation_ids: idsOf([rootCount]),
+      };
+    }
     return {
       id: "dex_budget_headroom",
       status: "not_applicable",
@@ -159,13 +197,7 @@ export function checkDexBudget(evidence: EvidenceV2): GateCheckResult {
       observation_ids: idsOf(observationsByMetric(evidence, "dex.root.count")),
     };
   }
-  const countMetrics = [
-    "dex.file.string_ids",
-    "dex.file.type_ids",
-    "dex.file.proto_ids",
-    "dex.file.field_ids",
-    "dex.file.method_ids",
-  ];
+  const countMetrics = ["dex.file.type_ids", "dex.file.proto_ids", "dex.file.field_ids", "dex.file.method_ids"];
   const rootIds = new Set(rootDex.map((o) => o.subject.id));
   const counts = evidence.observations.filter((o) => countMetrics.includes(o.metric) && rootIds.has(o.subject.id));
   const related = [...rootDex, ...counts];
@@ -177,20 +209,22 @@ export function checkDexBudget(evidence: EvidenceV2): GateCheckResult {
       observation_ids: idsOf(related),
     };
   }
+  const ceiling = dexCeiling(policy);
+  const warnAt = dexWarnThreshold(policy);
   const max = Math.max(...counts.map((o) => o.value as number));
-  if (max >= DEX_INDEX_CEILING) {
+  if (max > ceiling) {
     return {
       id: "dex_budget_headroom",
       status: "fail",
-      message: `A root DEX 16-bit index count reached the ceiling of ${DEX_INDEX_CEILING}.`,
+      message: `A root DEX 16-bit index count exceeded the ceiling of ${ceiling}.`,
       observation_ids: idsOf(related),
     };
   }
-  if (max >= DEX_INDEX_WARN) {
+  if (max >= warnAt) {
     return {
       id: "dex_budget_headroom",
       status: "warn",
-      message: `A root DEX 16-bit index count is at or above the warning threshold of ${DEX_INDEX_WARN}.`,
+      message: `A root DEX 16-bit index count is at or above the warning threshold of ${warnAt}.`,
       observation_ids: idsOf(related),
     };
   }
@@ -299,6 +333,14 @@ export function checkNativeHygiene(evidence: EvidenceV2): GateCheckResult {
       observation_ids: idsOf([...hygiene, ...abiMatch]),
     };
   }
+  if (hygiene.some((o) => o.value === "unknown" || o.value === "sectionless_unknown")) {
+    return {
+      id: "native_hygiene",
+      status: "unknown",
+      message: "One or more libraries have unknown .symtab hygiene because section headers are missing.",
+      observation_ids: idsOf(hygiene),
+    };
+  }
   if (hygiene.some((o) => o.value === "retained_symtab")) {
     return {
       id: "native_hygiene",
@@ -342,12 +384,12 @@ export function checkContainerCoverage(evidence: EvidenceV2): GateCheckResult {
   };
 }
 
-const CHECKS: Record<string, (evidence: EvidenceV2, raw: unknown) => GateCheckResult> = {
+const CHECKS: Record<string, (evidence: EvidenceV2, raw: unknown, policy: Policy) => GateCheckResult> = {
   schema_valid: (_e, raw) => checkSchemaValid(raw),
   provenance_complete: (e) => checkProvenanceComplete(e),
   hashes_match: (e) => checkHashesMatch(e),
   sixteen_kb_readiness: (e) => checkSixteenKb(e),
-  dex_budget_headroom: (e) => checkDexBudget(e),
+  dex_budget_headroom: (e, _raw, policy) => checkDexBudget(e, policy),
   jni_consistency: (e) => checkJniConsistency(e),
   native_hygiene: (e) => checkNativeHygiene(e),
   container_coverage: (e) => checkContainerCoverage(e),
@@ -388,7 +430,7 @@ export function evaluatePolicy(evidenceRaw: unknown, policy: Policy): GateReport
       });
       continue;
     }
-    checks.push(fn(evidence, evidenceRaw));
+    checks.push(fn(evidence, evidenceRaw, policy));
   }
 
   let status: GateStatus = "pass";

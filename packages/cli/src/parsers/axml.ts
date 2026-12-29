@@ -25,6 +25,8 @@ export interface ManifestInfo {
   min_sdk: number | null;
   target_sdk: number | null;
   extract_native_libs: boolean | null;
+  split_name: string | null;
+  is_split_apk: boolean;
   leanback: boolean;
   live_tv: boolean;
   leanback_launcher: boolean;
@@ -154,6 +156,8 @@ export function parseAndroidManifest(buf: Buffer): ManifestInfo {
     min_sdk: null,
     target_sdk: null,
     extract_native_libs: null,
+    split_name: null,
+    is_split_apk: false,
     leanback: false,
     live_tv: false,
     leanback_launcher: false,
@@ -206,6 +210,10 @@ export function parseAndroidManifest(buf: Buffer): ManifestInfo {
           }
           if ((resId === RES_VERSION_CODE || attrName === "versionCode") && typeof value === "number") {
             info.version_code = value;
+          }
+          if (attrName === "split" && typeof value === "string" && value.length > 0) {
+            info.split_name = value;
+            info.is_split_apk = true;
           }
         }
         if (elemName === "uses-sdk") {

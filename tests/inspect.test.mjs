@@ -77,9 +77,9 @@ test("DEX counts near 65532 and 65535 are measured with headroom", () => {
   const warnEv = JSON.parse(run(["inspect", warnApk]).stdout);
   const ceilEv = JSON.parse(run(["inspect", ceilApk]).stdout);
   assert.equal(metric(warnEv, "dex.file.method_ids", "classes.dex").value, 65532);
-  assert.equal(metric(warnEv, "dex.file.method_ids_headroom", "classes.dex").value, 3);
+  assert.equal(metric(warnEv, "dex.file.method_ids_headroom", "classes.dex").value, 4);
   assert.equal(metric(ceilEv, "dex.file.field_ids", "classes.dex").value, 65535);
-  assert.equal(metric(ceilEv, "dex.file.field_ids_headroom", "classes.dex").value, 0);
+  assert.equal(metric(ceilEv, "dex.file.field_ids_headroom", "classes.dex").value, 1);
 });
 
 test("asset DEX is kept distinct from root DEX", () => {

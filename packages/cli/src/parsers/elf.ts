@@ -5,10 +5,12 @@ const PT_LOAD = 1;
 const PT_DYNAMIC = 2;
 const DT_NULL = 0;
 const DT_NEEDED = 1;
+const DT_HASH = 4;
 const DT_STRTAB = 5;
 const DT_SYMTAB = 6;
 const DT_STRSZ = 10;
 const DT_SYMENT = 11;
+const DT_GNU_HASH = 0x6ffffef5;
 const SHT_SYMTAB = 2;
 const SHT_DYNSYM = 11;
 const SHT_STRTAB = 3;
@@ -18,6 +20,7 @@ const STT_GNU_IFUNC = 10;
 const STB_GLOBAL = 1;
 const STB_WEAK = 2;
 const SHN_UNDEF = 0;
+const MAX_DYNSYM_SCAN = 4_000_000;
 
 const ABI_EXPECT: Record<string, { class: 32 | 64; machine: number }> = {
   "armeabi-v7a": { class: 32, machine: 40 },
@@ -28,7 +31,7 @@ const ABI_EXPECT: Record<string, { class: 32 | 64; machine: number }> = {
   riscv64: { class: 64, machine: 243 },
 };
 
-export type SymtabHygiene = "stripped_clean" | "residual_stub" | "retained_symtab";
+export type SymtabHygiene = "stripped_clean" | "residual_stub" | "retained_symtab" | "unknown";
 
 export interface ElfLoadSegment {
   offset: number;
@@ -50,9 +53,11 @@ export interface ElfInfo {
   pt_load_16kb: boolean | "unknown";
   text_bytes: number | null;
   has_text: boolean;
+  section_headers_present: boolean;
   symtab_hygiene: SymtabHygiene;
   symtab_count: number;
   dynsym_count: number;
+  dynsym_count_known: boolean;
   dt_needed: string[];
   jni_onload: boolean;
   java_exports_defined: string[];
@@ -108,6 +113,58 @@ function vaddrToOffset(loads: ElfLoadSegment[], vaddr: number): number | null {
       if (delta < load.filesz) {
         return load.offset + delta;
       }
+    }
+  }
+  return null;
+}
+
+function dynsymCountFromSysvHash(source: ByteSource, hashOff: number): number | null {
+  if (hashOff < 0 || hashOff + 8 > source.size) {
+    return null;
+  }
+  const nchain = readU32(source, hashOff + 4);
+  if (nchain === 0 || nchain > MAX_DYNSYM_SCAN) {
+    return null;
+  }
+  return nchain;
+}
+
+function dynsymCountFromGnuHash(source: ByteSource, hashOff: number, is64: boolean): number | null {
+  if (hashOff < 0 || hashOff + 16 > source.size) {
+    return null;
+  }
+  const nbuckets = readU32(source, hashOff);
+  const symoffset = readU32(source, hashOff + 4);
+  const bloomSize = readU32(source, hashOff + 8);
+  if (nbuckets === 0 || nbuckets > MAX_DYNSYM_SCAN || bloomSize > MAX_DYNSYM_SCAN) {
+    return null;
+  }
+  const wordSize = is64 ? 8 : 4;
+  const bucketsOff = hashOff + 16 + bloomSize * wordSize;
+  if (bucketsOff + nbuckets * 4 > source.size) {
+    return null;
+  }
+  let maxBucket = 0;
+  for (let i = 0; i < nbuckets; i++) {
+    const bucket = readU32(source, bucketsOff + i * 4);
+    if (bucket > maxBucket) {
+      maxBucket = bucket;
+    }
+  }
+  if (maxBucket < symoffset) {
+    return Math.max(symoffset, 1);
+  }
+  const chainsOff = bucketsOff + nbuckets * 4;
+  let idx = maxBucket;
+  while (idx < MAX_DYNSYM_SCAN) {
+    const chainOff = chainsOff + (idx - symoffset) * 4;
+    if (chainOff + 4 > source.size) {
+      return null;
+    }
+    const chain = readU32(source, chainOff);
+    idx += 1;
+    if ((chain & 1) !== 0) {
+      return idx;
     }
   }
   return null;
@@ -197,7 +254,9 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     link: number;
     entsize: number;
   }> = [];
-  if (shnum > 0 && shentsize > 0 && shoff > 0) {
+  const sectionHeadersPresent = shnum > 0 && shentsize > 0 && shoff > 0;
+  let shstrtabReadable = false;
+  if (sectionHeadersPresent) {
     const expectedSh = is64 ? 64 : 40;
     if (shentsize < expectedSh) {
       throw new ElfError("section header entry too small");
@@ -220,8 +279,9 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     let shstr = Buffer.alloc(0);
     if (shstrndx < raw.length) {
       const str = raw[shstrndx]!;
-      if (str.offset + str.size <= source.size) {
+      if (str.offset + str.size <= source.size && str.size > 0) {
         shstr = source.read(str.offset, str.size);
+        shstrtabReadable = true;
       }
     }
     for (const s of raw) {
@@ -236,6 +296,7 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     }
   }
 
+  const namedSectionsUsable = sectionHeadersPresent && shstrtabReadable;
   const text = sections.find((s) => s.name === ".text");
   const hasText = Boolean(text && text.size > 0);
   const textBytes = hasText ? text!.size : null;
@@ -251,9 +312,12 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     const entsize = symtab.entsize || symEnt;
     symtabCount = Math.floor(symtab.size / entsize);
   }
-  let hygiene: SymtabHygiene = "stripped_clean";
-  if (symtab) {
-    hygiene = symtabCount <= SYMTAB_RESIDUAL_MAX ? "residual_stub" : "retained_symtab";
+  let hygiene: SymtabHygiene = "unknown";
+  if (namedSectionsUsable) {
+    hygiene = "stripped_clean";
+    if (symtab) {
+      hygiene = symtabCount <= SYMTAB_RESIDUAL_MAX ? "residual_stub" : "retained_symtab";
+    }
   }
 
   if (dynamicSec) {
@@ -266,6 +330,8 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
   let dynsymOff: number | null = dynsymSec ? dynsymSec.offset : null;
   let dynsymSize = dynsymSec ? dynsymSec.size : 0;
   let dynsymEnt = dynsymSec?.entsize || symEnt;
+  let hashVaddr: number | null = null;
+  let gnuHashVaddr: number | null = null;
 
   if (dynstrSec && dynstrSec.offset + dynstrSec.size <= source.size) {
     dynstr = source.read(dynstrSec.offset, dynstrSec.size);
@@ -284,6 +350,8 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
       const val = is64 ? safeNumber(dyn.readBigUInt64LE(p + 8), "d_val") : dyn.readUInt32LE(p + 4);
       if (tag === DT_NULL) break;
       if (tag === DT_NEEDED) neededOffsets.push(val);
+      if (tag === DT_HASH) hashVaddr = val;
+      if (tag === DT_GNU_HASH) gnuHashVaddr = val;
       if (tag === DT_STRTAB) strtabVaddr = val;
       if (tag === DT_STRSZ) strsz = val;
       if (tag === DT_SYMTAB) symtabVaddr = val;
@@ -310,39 +378,60 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
   const javaUndefined: string[] = [];
   let jniOnLoad = false;
   let dynsymCount = 0;
+  let dynsymCountKnown = false;
 
   if (dynsymOff !== null && dynsymEnt > 0) {
-    if (dynsymSize === 0 && dynstr.length > 0) {
-      // If dynsym size is unknown, scan until dynstr or a reasonable cap.
-      dynsymSize = Math.min(source.size - dynsymOff, 16 * 1024 * 1024);
-    }
-    dynsymCount = Math.floor(dynsymSize / dynsymEnt);
-    for (let i = 0; i < dynsymCount; i++) {
-      const off = dynsymOff + i * dynsymEnt;
-      if (off + (is64 ? 24 : 16) > source.size) {
-        break;
-      }
-      const stName = readU32(source, off);
-      const stInfo = source.read(off + (is64 ? 4 : 12), 1)[0] ?? 0;
-      const stShndx = readU16(source, off + (is64 ? 6 : 14));
-      const bind = stInfo >> 4;
-      const typ = stInfo & 0xf;
-      const rawName = stripVersion(cstring(dynstr, stName));
-      if (!rawName) continue;
-      const defined = stShndx !== SHN_UNDEF;
-      const isFunc = typ === STT_FUNC || typ === STT_GNU_IFUNC;
-      const isExportBind = bind === STB_GLOBAL || bind === STB_WEAK;
-      if (rawName.startsWith("Java_")) {
-        if (defined && isFunc && isExportBind) {
-          javaDefined.push(rawName);
-        } else if (!defined) {
-          javaUndefined.push(rawName);
+    if (dynsymSize > 0) {
+      dynsymCount = Math.floor(dynsymSize / dynsymEnt);
+      dynsymCountKnown = true;
+    } else {
+      let derived: number | null = null;
+      if (hashVaddr !== null) {
+        const hashOff = vaddrToOffset(loads, hashVaddr);
+        if (hashOff !== null) {
+          derived = dynsymCountFromSysvHash(source, hashOff);
         }
       }
-      if (defined && isFunc && isExportBind) {
-        definedExports.push(rawName);
-        if (rawName === "JNI_OnLoad") {
-          jniOnLoad = true;
+      if (derived === null && gnuHashVaddr !== null) {
+        const gnuOff = vaddrToOffset(loads, gnuHashVaddr);
+        if (gnuOff !== null) {
+          derived = dynsymCountFromGnuHash(source, gnuOff, is64);
+        }
+      }
+      if (derived !== null) {
+        dynsymCount = derived;
+        dynsymCountKnown = true;
+        dynsymSize = derived * dynsymEnt;
+      }
+    }
+    if (dynsymCountKnown) {
+      for (let i = 0; i < dynsymCount; i++) {
+        const off = dynsymOff + i * dynsymEnt;
+        if (off + (is64 ? 24 : 16) > source.size) {
+          break;
+        }
+        const stName = readU32(source, off);
+        const stInfo = source.read(off + (is64 ? 4 : 12), 1)[0] ?? 0;
+        const stShndx = readU16(source, off + (is64 ? 6 : 14));
+        const bind = stInfo >> 4;
+        const typ = stInfo & 0xf;
+        const rawName = stripVersion(cstring(dynstr, stName));
+        if (!rawName) continue;
+        const defined = stShndx !== SHN_UNDEF;
+        const isFunc = typ === STT_FUNC || typ === STT_GNU_IFUNC;
+        const isExportBind = bind === STB_GLOBAL || bind === STB_WEAK;
+        if (rawName.startsWith("Java_")) {
+          if (defined && isFunc && isExportBind) {
+            javaDefined.push(rawName);
+          } else if (!defined) {
+            javaUndefined.push(rawName);
+          }
+        }
+        if (defined && isFunc && isExportBind) {
+          definedExports.push(rawName);
+          if (rawName === "JNI_OnLoad") {
+            jniOnLoad = true;
+          }
         }
       }
     }
@@ -369,9 +458,11 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     pt_load_16kb: ptLoad,
     text_bytes: textBytes,
     has_text: hasText,
+    section_headers_present: namedSectionsUsable,
     symtab_hygiene: hygiene,
-    symtab_count: symtabCount,
+    symtab_count: namedSectionsUsable ? symtabCount : 0,
     dynsym_count: dynsymCount,
+    dynsym_count_known: dynsymCountKnown,
     dt_needed: dtNeeded,
     jni_onload: jniOnLoad,
     java_exports_defined: javaDefined,
