@@ -29,6 +29,9 @@ Stable metric ids emitted by `reapk inspect` `0.1.0`. Query with `--metric` when
 | `manifest.min_sdk` | AndroidManifest.xml | minSdkVersion |
 | `manifest.target_sdk` | AndroidManifest.xml | targetSdkVersion |
 | `manifest.extract_native_libs` | AndroidManifest.xml | true, false, or null if absent |
+| `manifest.extract_native_libs_origin` | AndroidManifest.xml | `declared`, `inherited_from_base`, `not_declared_in_split`, or `absent` |
+| `manifest.split_name` | AndroidManifest.xml | split id, or null |
+| `manifest.is_split_apk` | AndroidManifest.xml | true when the manifest `split` attribute is present |
 | `manifest.leanback` | AndroidManifest.xml | `android.software.leanback` |
 | `manifest.live_tv` | AndroidManifest.xml | `android.software.live_tv` |
 | `manifest.leanback_launcher` | AndroidManifest.xml | `LEANBACK_LAUNCHER` category |
@@ -42,13 +45,17 @@ Root files match `classes.dex` or `classesN.dex`. Other `.dex` entries are asset
 | `dex.root.count` | root multidex files |
 | `dex.asset.count` | asset DEX files |
 | `dex.file.role` | `root` or `asset` |
-| `dex.file.string_ids` | 16-bit string ids |
-| `dex.file.type_ids` | 16-bit type ids |
-| `dex.file.proto_ids` | 16-bit proto ids |
-| `dex.file.field_ids` | 16-bit field ids |
-| `dex.file.method_ids` | 16-bit method ids |
+| `dex.file.string_ids` | uint32 string ids, may exceed 65,535 |
+| `dex.file.type_ids` | 16-bit type ids, legal count 0..65536 |
+| `dex.file.proto_ids` | 16-bit proto ids, legal count 0..65536 |
+| `dex.file.field_ids` | 16-bit field ids, legal count 0..65536 |
+| `dex.file.method_ids` | 16-bit method ids, legal count 0..65536 |
 | `dex.file.class_defs` | class defs |
-| `dex.file.*_headroom` | `65535 - count` |
+| `dex.file.string_ids_headroom` | `65536 - count` when count is at most 65,536, otherwise null |
+| `dex.file.type_ids_headroom` | `65536 - count` |
+| `dex.file.proto_ids_headroom` | `65536 - count` |
+| `dex.file.field_ids_headroom` | `65536 - count` |
+| `dex.file.method_ids_headroom` | `65536 - count` |
 
 ## elf
 
@@ -60,7 +67,10 @@ Root files match `classes.dex` or `classesN.dex`. Other `.dex` entries are asset
 | `elf.library.machine` | ELF e_machine |
 | `elf.library.abi_match` | ABI directory versus class and machine |
 | `elf.library.pt_load_16kb` | every `PT_LOAD` has `p_align >= 16384` and `(p_vaddr - p_offset) % 16384 == 0` |
-| `elf.library.symtab_hygiene` | `stripped_clean`, `residual_stub`, `retained_symtab` |
+| `elf.library.section_headers_present` | true when named section headers are usable |
+| `elf.library.symtab_hygiene` | `stripped_clean`, `residual_stub`, `retained_symtab`, or `unknown` |
+| `elf.library.dynsym_count` | dynamic symbol count, or null when unknown |
+| `elf.library.dynsym_count_known` | true when the count came from a section or hash table |
 | `elf.library.dt_needed` | `DT_NEEDED` names |
 | `elf.library.jni_onload` | defined `JNI_OnLoad` export |
 | `elf.library.java_exports_defined_count` | defined `Java_*` exports only |
@@ -74,5 +84,7 @@ Root files match `classes.dex` or `classesN.dex`. Other `.dex` entries are asset
 | `container.detected_count` | inferred catalog hits |
 | `container.detected_ids` | detector ids |
 | `container.native_coverage_complete` | false when a container is inferred or ELF inspection failed |
+| `container.packed_native_uninspected` | true when a packed native container is present |
+| `container.packed_native_names` | ZIP names of packed native containers |
 | `container.hit.label` | always `inferred` |
 | `container.hit.markers` | matched catalog markers |

@@ -48,19 +48,23 @@ test("release-16kb fails closed on misaligned stored libraries", () => {
   assert.equal(report.checks.find((c) => c.id === "sixteen_kb_readiness").status, "fail");
 });
 
-test("DEX warn at 65532 and fail at 65535", () => {
-  const warnPath = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 65532 } }));
-  const failPath = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 65535 } }));
+test("DEX warn at 60000 and keep legal 65535 and 65536 counts passing", () => {
+  const warnPath = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 60000 } }));
+  const legalPath = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 65535 } }));
+  const ceilPath = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 65536 } }));
   const warn = run(["gate", warnPath, "--policy", "policies/release-16kb.json"]);
-  const fail = run(["gate", failPath, "--policy", "policies/release-16kb.json"]);
+  const legal = run(["gate", legalPath, "--policy", "policies/release-16kb.json"]);
+  const ceil = run(["gate", ceilPath, "--policy", "policies/release-16kb.json"]);
   assert.equal(JSON.parse(warn.stdout).checks.find((c) => c.id === "dex_budget_headroom").status, "warn");
   assert.equal(warn.status, 0, warn.stderr);
-  assert.equal(JSON.parse(fail.stdout).checks.find((c) => c.id === "dex_budget_headroom").status, "fail");
-  assert.equal(fail.status, 3);
+  assert.equal(JSON.parse(legal.stdout).checks.find((c) => c.id === "dex_budget_headroom").status, "warn");
+  assert.equal(legal.status, 0, legal.stderr);
+  assert.equal(JSON.parse(ceil.stdout).checks.find((c) => c.id === "dex_budget_headroom").status, "warn");
+  assert.equal(ceil.status, 0, ceil.stderr);
 });
 
 test("atlas-publication allows packaging warnings", () => {
-  const evidence = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 65532 } }));
+  const evidence = writeEvidence(writeDefaultApk({ dexCounts: { method_ids: 60000 } }));
   const result = run(["gate", evidence, "--policy", "policies/atlas-publication.json"]);
   assert.equal(result.status, 0, result.stderr + result.stdout);
   const report = JSON.parse(result.stdout);

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>reapk Architecture Explorer</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f6f5f2;
+      --ink: #161614;
+      --muted: #5c5a55;
+      --line: #ddd9d0;
+      --card: #fffdf9;
+      --accent: #3d4a3a;
+      --chip: #ece8df;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+    body {
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    header, main, footer { max-width: 1180px; margin: 0 auto; padding: 24px; }
+    header { padding-top: 36px; }
+    h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.03em; }
+    h2 { font-size: 1.15rem; margin: 0 0 8px; }
+    p { margin: 0 0 12px; }
+    .lede { color: var(--muted); max-width: 46rem; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      margin: 24px 0 8px;
+    }
+    input[type="search"] {
+      flex: 1 1 240px; min-width: 200px;
+      border: 1px solid var(--line); background: var(--card); color: var(--ink);
+      border-radius: 8px; padding: 10px 12px;
+      font: 400 0.95rem "IBM Plex Sans", sans-serif;
+    }
+    .filters { display: flex; gap: 8px; }
+    .filters button, .card button {
+      border: 1px solid var(--line); background: var(--chip); color: var(--ink);
+      border-radius: 999px; padding: 8px 12px; cursor: pointer;
+      font: 500 0.85rem "IBM Plex Sans", sans-serif;
+    }
+    .filters button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    @media (min-width: 1100px) {
+      .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 16px; cursor: pointer; text-align: left; width: 100%;
+      font: inherit; color: inherit;
+      display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+    }
+    .card:hover, .card:focus { border-color: var(--ink); outline: none; }
+    .meta { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .tier {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.8rem; font-weight: 500;
+      border: 1px solid var(--ink); border-radius: 999px; padding: 2px 8px;
+    }
+    .form, .date, .pkg { color: var(--muted); font-size: 0.85rem; }
+    .pkg, code, .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+    .pkg { overflow-wrap: anywhere; word-break: break-word; }
+    .card { overflow: hidden; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .stats div { background: var(--paper); border-radius: 8px; padding: 8px; min-width: 0; overflow-wrap: break-word; }
+    .stats span { display: block; color: var(--muted); font-size: 0.75rem; }
+    .card strong { overflow-wrap: anywhere; }
+    #dossier {
+      display: none; margin-top: 24px; background: var(--card);
+      border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+    }
+    #dossier.open { display: block; }
+    #dossier ul { padding-left: 1.2rem; }
+    .schema {
+      margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line);
+    }
+    pre {
+      background: #efece4; padding: 12px; overflow: auto; border-radius: 8px;
+      font: 400 0.8rem/1.45 "IBM Plex Mono", ui-monospace, monospace;
+    }
+    footer { color: var(--muted); font-size: 0.85rem; padding-bottom: 40px; }
+    .empty { color: var(--muted); padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Architecture Explorer</h1>
+    <p class="lede">Browse clean-room APK architecture dossiers collected with reapk. Search by app, package, or lesson. Filter Mobile versus TV. Open a card to inspect the dossier.</p>
+  </header>
+  <main>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search apps, packages, libraries, lessons" aria-label="Search dossiers">
+      <div class="filters" role="group" aria-label="Form factor">
+        <button type="button" data-form="all" aria-pressed="true">All</button>
+        <button type="button" data-form="mobile" aria-pressed="false">Mobile</button>
+        <button type="button" data-form="tv" aria-pressed="false">TV</button>
+      </div>
+    </div>
+    <div id="grid" class="grid"></div>
+    <p id="empty" class="empty" hidden>No dossiers match that search.</p>
+    <article id="dossier" aria-live="polite"></article>
+    <section class="schema">
+      <h2>Add another APK</h2>
+      <p>Inspect a public or synthetic APK, write a short teardown note, then append one object to <code>docs/teardowns/catalog.json</code>.</p>
+      <pre>reapk inspect app.apk
+reapk inspect split_config.arm64_v8a.apk --base base.apk
+reapk gate evidence.json --policy policies/release-16kb.json</pre>
+      <p>Required catalog fields: <code>id</code>, <code>name</code>, <code>package</code>, <code>version</code>, <code>form_factor</code> (<code>mobile</code> or <code>tv</code>), <code>release_date</code>, <code>tier</code>, <code>architecture</code>, <code>lessons</code>, and <code>teardown</code>. Tiers use the S/A/B/C/D scale in the catalog. They are editorial labels, not an automated reapk score.</p>
+    </section>
+  </main>
+  <footer>
+    reapk Architecture Explorer. Static page, no build step. Catalog schema <code>reapk.teardown-catalog/1.0</code>.
+  </footer>
+  <script src="./catalog.js"></script>
+  <script>
+    const catalog = window.REAPK_TEARDOWN_CATALOG;
+    const grid = document.getElementById("grid");
+    const empty = document.getElementById("empty");
+    const dossier = document.getElementById("dossier");
+    const search = document.getElementById("search");
+    let form = "all";
+    let selected = null;
+
+    function mb(bytes) {
+      return (bytes / 1e6).toFixed(2) + " MB";
+    }
+
+    function haystack(app) {
+      return [app.name, app.package, app.version, app.architecture, app.largest_so.name, ...(app.lessons || [])]
+        .join(" ")
+        .toLowerCase();
+    }
+
+    function visibleApps() {
+      const q = search.value.trim().toLowerCase();
+      return catalog.apps.filter((app) => {
+        if (form !== "all" && app.form_factor !== form) return false;
+        if (q && !haystack(app).includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderGrid() {
+      const apps = visibleApps();
+      grid.innerHTML = "";
+      empty.hidden = apps.length !== 0;
+      for (const app of apps) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "card";
+        btn.innerHTML =
+          '<div class="meta"><strong>' + app.name + "</strong><span class=\"tier\">" + app.tier + "</span></div>" +
+          '<div class="form">' + (app.form_factor === "tv" ? "TV" : "Mobile") + " · " + app.version + "</div>" +
+          '<div class="date">Released ' + app.release_date + "</div>" +
+          '<div class="pkg">' + app.package + "</div>" +
+          '<div class="stats"><div><span>Install</span>' + mb(app.typical_install_bytes) +
+          "</div><div><span>Largest .so</span>" + app.largest_so.name.replace(/_/g, "_<wbr>") + "</div></div>";
+        btn.addEventListener("click", () => openDossier(app.id));
+        grid.appendChild(btn);
+      }
+    }
+
+    function openDossier(id) {
+      const app = catalog.apps.find((item) => item.id === id);
+      if (!app) return;
+      selected = id;
+      dossier.classList.add("open");
+      dossier.innerHTML =
+        "<h2>" + app.name + " " + app.version + "</h2>" +
+        "<p>" + app.architecture + "</p>" +
+        "<p class=\"pkg\">" + app.package + " · " + (app.form_factor === "tv" ? "TV" : "Mobile") +
+        " · released " + app.release_date + " · tier " + app.tier + "</p>" +
+        "<div class=\"stats\">" +
+        "<div><span>Typical install</span>" + mb(app.typical_install_bytes) + "</div>" +
+        "<div><span>DEX</span>" + app.dex_files + " files, " + app.dex_storage + ", " + mb(app.dex_bytes) + "</div>" +
+        "<div><span>Native arm64</span>" + mb(app.native_bytes_arm64) + "</div>" +
+        "<div><span>Largest library</span>" + app.largest_so.name + " · " + mb(app.largest_so.bytes) + "</div>" +
+        "<div><span>Baseline Profile</span>" + app.baseline_prof_bytes.toLocaleString() + " bytes</div>" +
+        "<div><span>16 KB ready</span>" + (app.ready_16kb ? "yes" : "no") + "</div>" +
+        "</div>" +
+        "<h2>Lessons</h2><ul>" + app.lessons.map((lesson) => "<li>" + lesson + "</li>").join("") + "</ul>" +
+        "<p>Full note: <code>" + app.teardown + "</code></p>";
+      dossier.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    document.querySelectorAll(".filters button").forEach((button) => {
+      button.addEventListener("click", () => {
+        form = button.getAttribute("data-form");
+        document.querySelectorAll(".filters button").forEach((other) => {
+          other.setAttribute("aria-pressed", other === button ? "true" : "false");
+        });
+        renderGrid();
+      });
+    });
+    search.addEventListener("input", renderGrid);
+    renderGrid();
+  </script>
+</body>
+</html>

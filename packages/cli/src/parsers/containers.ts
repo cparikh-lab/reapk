@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export interface DetectorMarker {
-  kind: "zip_basename" | "zip_prefix" | "zip_suffix" | "elf_export";
+  kind: "zip_basename" | "zip_prefix" | "zip_suffix" | "zip_glob" | "elf_export";
   value: string;
 }
 
@@ -38,6 +38,58 @@ function basename(name: string): string {
   return parts[parts.length - 1] ?? name;
 }
 
+function globToRegExp(pattern: string): RegExp {
+  let out = "^";
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === "*") {
+      if (pattern[i + 1] === "*") {
+        const after = pattern[i + 2];
+        if (after === "/") {
+          out += "(?:.*/)?";
+          i += 2;
+        } else {
+          out += ".*";
+          i += 1;
+        }
+      } else {
+        out += "[^/]*";
+      }
+    } else if (ch === "?") {
+      out += "[^/]";
+    } else if ("+.^${}()|[]\\".includes(ch)) {
+      out += `\\${ch}`;
+    } else {
+      out += ch;
+    }
+  }
+  out += "$";
+  return new RegExp(out);
+}
+
+export function zipGlobMatch(pattern: string, name: string): boolean {
+  const re = globToRegExp(pattern);
+  if (re.test(name)) {
+    return true;
+  }
+  if (!pattern.includes("/")) {
+    return re.test(basename(name));
+  }
+  return false;
+}
+
+export function isPackedNativeContainerName(name: string): boolean {
+  const base = basename(name);
+  const underNativeTree = name.startsWith("lib/") || name.startsWith("assets/lib/") || name.startsWith("assets/");
+  if (!underNativeTree) {
+    return false;
+  }
+  if (base === "libs.so" || base === "libs.spo") {
+    return name.startsWith("lib/") || name.startsWith("assets/lib/") || name.startsWith("assets/");
+  }
+  return base.includes(".spk.") || base.endsWith(".spk");
+}
+
 export function detectContainers(
   catalog: DetectorCatalog,
   zipNames: string[],
@@ -58,6 +110,10 @@ export function detectContainers(
       } else if (marker.kind === "zip_suffix") {
         if (zipNames.some((n) => n.endsWith(marker.value))) {
           matched.push(`zip_suffix:${marker.value}`);
+        }
+      } else if (marker.kind === "zip_glob") {
+        if (zipNames.some((n) => zipGlobMatch(marker.value, n))) {
+          matched.push(`zip_glob:${marker.value}`);
         }
       } else if (marker.kind === "elf_export") {
         if (elfExports.includes(marker.value)) {

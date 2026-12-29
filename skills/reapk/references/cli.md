@@ -12,14 +12,16 @@ node packages/cli/dist/cli/src/main.js <command>
 
 ```bash
 reapk inspect app.apk
+reapk inspect split_config.arm64_v8a.apk --base base.apk
 ```
 
-Writes one Evidence v2 record to stdout.
+Writes one Evidence v2 record to stdout. `--base` inherits `extractNativeLibs` from the base APK when the target split does not declare it.
 
 ### query
 
 ```bash
 reapk query app.apk --layer elf --metric elf.library.pt_load_16kb
+reapk query split.apk --layer manifest --base base.apk
 ```
 
 Writes matching observations and related limitations. Always keep the limitations.
@@ -36,9 +38,10 @@ Accepts Evidence v2, policy, gate report, or atlas snapshot documents. Legacy Py
 
 ```bash
 reapk gate evidence.json --policy policies/release-16kb.json
+reapk gate split.apk --policy policies/release-16kb.json --base base.apk
 ```
 
-Writes a gate report. Exit `3` on policy failure. Exit `4` on an unresolved required check.
+Writes a gate report. The target may be Evidence v2 JSON or an APK. `--base` is valid only with an APK target. Exit `3` on policy failure. Exit `4` on an unresolved required check.
 
 ### diff
 

@@ -116,8 +116,10 @@ export function buildManifest(opts = {}) {
     "intent-filter",
     "category",
     "android.intent.category.LEANBACK_LAUNCHER",
+    "split",
     opts.package ?? "com.example.reapk",
     opts.versionName ?? "1.0.0",
+    opts.split ?? "",
   ];
   const idx = Object.fromEntries(strings.map((s, i) => [s, i]));
   const resourceIds = [
@@ -140,16 +142,26 @@ export function buildManifest(opts = {}) {
     0,
     0,
     0,
+    0,
+    0,
+    0,
   ];
 
   const chunks = [];
-  chunks.push(
-    startElement(idx.manifest, [
-      { nameIdx: idx.package, type: TYPE_STRING, data: idx[opts.package ?? "com.example.reapk"], raw: idx[opts.package ?? "com.example.reapk"] },
-      { nameIdx: idx.versionCode, type: TYPE_INT_DEC, data: opts.versionCode ?? 1 },
-      { nameIdx: idx.versionName, type: TYPE_STRING, data: idx[opts.versionName ?? "1.0.0"], raw: idx[opts.versionName ?? "1.0.0"] },
-    ]),
-  );
+  const manifestAttrs = [
+    { nameIdx: idx.package, type: TYPE_STRING, data: idx[opts.package ?? "com.example.reapk"], raw: idx[opts.package ?? "com.example.reapk"] },
+    { nameIdx: idx.versionCode, type: TYPE_INT_DEC, data: opts.versionCode ?? 1 },
+    { nameIdx: idx.versionName, type: TYPE_STRING, data: idx[opts.versionName ?? "1.0.0"], raw: idx[opts.versionName ?? "1.0.0"] },
+  ];
+  if (opts.split) {
+    manifestAttrs.push({
+      nameIdx: idx.split,
+      type: TYPE_STRING,
+      data: idx[opts.split],
+      raw: idx[opts.split],
+    });
+  }
+  chunks.push(startElement(idx.manifest, manifestAttrs));
   chunks.push(
     startElement(idx["uses-sdk"], [
       { nameIdx: idx.minSdkVersion, type: TYPE_INT_DEC, data: opts.minSdk ?? 24 },

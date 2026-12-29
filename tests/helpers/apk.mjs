@@ -24,6 +24,7 @@ export function defaultEntries(overrides = {}) {
     package: overrides.package,
     versionName: overrides.versionName,
     versionCode: overrides.versionCode,
+    split: overrides.split,
   });
   const dex = buildDex(overrides.dexCounts ?? {});
   const elf = buildElf({
