@@ -12,6 +12,7 @@ node packages/cli/dist/cli/src/main.js <command>
 
 ```bash
 reapk inspect app.apk
+reapk inspect app.apk --summary
 reapk inspect split_config.arm64_v8a.apk --base base.apk
 ```
 
@@ -22,6 +23,8 @@ Writes one Evidence v2 record to stdout. `--base` inherits `extractNativeLibs` f
 ```bash
 reapk query app.apk --layer elf --metric elf.library.pt_load_16kb
 reapk query split.apk --layer manifest --base base.apk
+reapk query evidence.json --view obfuscation
+reapk query app.apk --layer obfuscation
 ```
 
 Writes matching observations and related limitations. Always keep the limitations.

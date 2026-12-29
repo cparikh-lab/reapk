@@ -23,3 +23,14 @@ export const DEX_INDEX_WARN = 60000;
 /** Maximum legal count for 16-bit DEX ids (indices 0..65535). */
 export const DEX_INDEX_CEILING = 65536;
 export const SYMTAB_RESIDUAL_MAX = 16;
+export const MAX_DEX_STRING_SCAN = 2_000_000;
+export const MAX_DEX_STRING_BYTES = 1024 * 1024;
+export const MAX_ASSET_ENTROPY_BYTES = 32 * 1024 * 1024;
+export const HIGH_ENTROPY_ASSET_MIN_BYTES = 1024;
+export const HIGH_ENTROPY_ASSET_THRESHOLD = 7.5;
+export const ELF_EXEC_ENTROPY_THRESHOLD = 7.4;
+export const ELF_EXEC_ENTROPY_MIN_BYTES = 4096;
+export const ELF_SECTION_ENTROPY_THRESHOLD = 7.5;
+export const ELF_NOTE_ENTROPY_THRESHOLD = 7.5;
+export const ELF_NOTE_ENTROPY_MIN_BYTES = 4096;
+export const TINY_NATIVE_STUB_BYTES = 4096;

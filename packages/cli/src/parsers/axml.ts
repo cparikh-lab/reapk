@@ -30,6 +30,7 @@ export interface ManifestInfo {
   leanback: boolean;
   live_tv: boolean;
   leanback_launcher: boolean;
+  application_name: string | null;
 }
 
 export class AxmlError extends Error {
@@ -161,6 +162,7 @@ export function parseAndroidManifest(buf: Buffer): ManifestInfo {
     leanback: false,
     live_tv: false,
     leanback_launcher: false,
+    application_name: null,
   };
 
   while (offset + 8 <= buf.length && offset < fileSize) {
@@ -232,6 +234,9 @@ export function parseAndroidManifest(buf: Buffer): ManifestInfo {
               if (value === "true") info.extract_native_libs = true;
               if (value === "false") info.extract_native_libs = false;
             }
+          }
+          if ((resId === RES_NAME || attrName === "name") && typeof value === "string" && value.length > 0) {
+            info.application_name = value;
           }
         }
         if (elemName === "uses-feature" && (resId === RES_NAME || attrName === "name") && typeof value === "string") {

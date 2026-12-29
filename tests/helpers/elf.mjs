@@ -71,6 +71,18 @@ function sysvHash(nchain) {
   return buf;
 }
 
+function highEntropyBytes(n, seed = 0x12345678) {
+  const buf = Buffer.alloc(n);
+  let x = seed >>> 0;
+  for (let i = 0; i < n; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    buf[i] = x & 0xff;
+  }
+  return buf;
+}
+
 export function buildElf(opts = {}) {
   const is64 = opts.class !== 32;
   const machine = opts.machine ?? (is64 ? 183 : 40);
@@ -78,12 +90,15 @@ export function buildElf(opts = {}) {
   const vaddrBias = opts.vaddrBias ?? 0;
   const withText = opts.withText !== false;
   const textSize = opts.textSize ?? 4096;
+  const loadFlags = opts.rwx === true ? 7 : (opts.loadFlags ?? 5);
   const needed = opts.needed ?? ["libc.so"];
   const exports = opts.exports ?? [];
   const undefinedJava = opts.undefinedJava ?? [];
   const symtabCount = opts.symtabCount ?? 0;
   const includeJniOnLoad = opts.jniOnLoad === true;
   const sectionless = opts.sectionless === true;
+  const ptNoteSize = opts.ptNoteHighEntropy ? (opts.ptNoteSize ?? 8192) : 0;
+  const goNoptrSize = opts.goNoptrdataHighEntropy ? (opts.goNoptrdataSize ?? 8192) : 0;
 
   const dynNames = [...needed];
   const dynEntries = [];
@@ -104,11 +119,15 @@ export function buildElf(opts = {}) {
   const hash = sysvHash(dynEntries.length + 1);
 
   const shNames = ["", ".dynstr", ".dynsym", ".dynamic", ".text", ".symtab", ".strtab", ".shstrtab"];
+  if (goNoptrSize > 0) {
+    shNames.push(".noptrdata");
+  }
   const { blob: shstrtab, offsets: shOff } = cstrings(shNames.filter(Boolean));
 
   const ehsize = is64 ? 64 : 52;
   const phentsize = is64 ? 56 : 32;
-  const phnum = 2;
+  const phnum = ptNoteSize > 0 ? 3 : 2;
+  const shnum = goNoptrSize > 0 ? 9 : 8;
   const shentsize = is64 ? 64 : 40;
   let cursor = ehsize + phentsize * phnum;
 
@@ -144,9 +163,15 @@ export function buildElf(opts = {}) {
   const shstrOff = cursor;
   cursor += shstrtab.length;
   cursor = align(cursor, 8);
+  const goNoptrOff = cursor;
+  cursor += goNoptrSize;
+  cursor = align(cursor, 8);
+  const loadFileSize = cursor;
+  const ptNoteOff = cursor;
+  cursor += ptNoteSize;
   const shoff = sectionless ? 0 : cursor;
 
-  const fileSize = sectionless ? cursor : shoff + shentsize * 8;
+  const fileSize = sectionless ? cursor : shoff + shentsize * shnum;
   const buf = Buffer.alloc(fileSize);
 
   buf[0] = 0x7f;
@@ -167,7 +192,7 @@ export function buildElf(opts = {}) {
     buf.writeUInt16LE(phentsize, 54);
     buf.writeUInt16LE(phnum, 56);
     buf.writeUInt16LE(sectionless ? 0 : shentsize, 58);
-    buf.writeUInt16LE(sectionless ? 0 : 8, 60);
+    buf.writeUInt16LE(sectionless ? 0 : shnum, 60);
     buf.writeUInt16LE(sectionless ? 0 : 7, 62);
   } else {
     buf.writeUInt32LE(0, 24);
@@ -177,7 +202,7 @@ export function buildElf(opts = {}) {
     buf.writeUInt16LE(phentsize, 42);
     buf.writeUInt16LE(phnum, 44);
     buf.writeUInt16LE(sectionless ? 0 : shentsize, 46);
-    buf.writeUInt16LE(sectionless ? 0 : 8, 48);
+    buf.writeUInt16LE(sectionless ? 0 : shnum, 48);
     buf.writeUInt16LE(sectionless ? 0 : 7, 50);
   }
 
@@ -185,7 +210,7 @@ export function buildElf(opts = {}) {
     const off = ehsize + index * phentsize;
     if (is64) {
       buf.writeUInt32LE(type, off);
-      buf.writeUInt32LE(5, off + 4);
+      buf.writeUInt32LE(loadFlags, off + 4);
       buf.writeBigUInt64LE(BigInt(offset), off + 8);
       buf.writeBigUInt64LE(BigInt(vaddr), off + 16);
       buf.writeBigUInt64LE(BigInt(vaddr), off + 24);
@@ -199,13 +224,20 @@ export function buildElf(opts = {}) {
       buf.writeUInt32LE(vaddr, off + 12);
       buf.writeUInt32LE(filesz, off + 16);
       buf.writeUInt32LE(memsz, off + 20);
-      buf.writeUInt32LE(5, off + 24);
+      buf.writeUInt32LE(loadFlags, off + 24);
       buf.writeUInt32LE(alignVal, off + 28);
     }
   }
 
-  writePh(0, 1, 0, vaddrBias, fileSize, fileSize, pAlign);
+  writePh(0, 1, 0, vaddrBias, loadFileSize, loadFileSize, pAlign);
   writePh(1, 2, dynamicOff, dynamicOff + vaddrBias, dynamicSize, dynamicSize, 8);
+  if (ptNoteSize > 0) {
+    writePh(2, 4, ptNoteOff, ptNoteOff + vaddrBias, ptNoteSize, ptNoteSize, 4);
+    highEntropyBytes(ptNoteSize, 0xabcdef01).copy(buf, ptNoteOff);
+  }
+  if (goNoptrSize > 0) {
+    highEntropyBytes(goNoptrSize, 0x10203040).copy(buf, goNoptrOff);
+  }
 
   dynstr.copy(buf, dynstrOff);
   dynsym.copy(buf, dynsymOff);
@@ -234,7 +266,15 @@ export function buildElf(opts = {}) {
   writeDyn(0, 0);
 
   if (withText) {
-    buf.fill(0x90, textOff, textOff + textBytes);
+    if (opts.highEntropyText) {
+      highEntropyBytes(textBytes).copy(buf, textOff);
+    } else {
+      buf.fill(0x90, textOff, textOff + textBytes);
+    }
+  }
+  if (opts.upxMarker) {
+    const marker = Buffer.from("UPX!", "ascii");
+    marker.copy(buf, Math.min(textOff, buf.length - marker.length));
   }
   if (symtabCount > 0) {
     buf.fill(0, symtabOff, symtabOff + symtabSize);
@@ -270,6 +310,9 @@ export function buildElf(opts = {}) {
     writeSh(5, ".symtab", 2, symtabOff, symtabSize, 6, symEnt);
     writeSh(6, ".strtab", 3, strtabOff, strtab.length, 0, 0);
     writeSh(7, ".shstrtab", 3, shstrOff, shstrtab.length, 0, 0);
+    if (goNoptrSize > 0) {
+      writeSh(8, ".noptrdata", 1, goNoptrOff, goNoptrSize, 0, 0);
+    }
 
     if (opts.omitSymtab) {
       const off = shoff + 5 * shentsize;

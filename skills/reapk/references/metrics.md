@@ -76,6 +76,28 @@ Root files match `classes.dex` or `classesN.dex`. Other `.dex` entries are asset
 | `elf.library.java_exports_defined_count` | defined `Java_*` exports only |
 | `elf.library.java_exports_undefined_count` | undefined `Java_*` symbols |
 | `elf.library.jni_density_per_mib_text` | defined Java exports per MiB of `.text`, or `unknown` |
+| `elf.library.exec_entropy` | Shannon entropy of executable `PT_LOAD` segments, bits/byte |
+| `elf.library.text_entropy` | Shannon entropy of `.text` when present |
+| `elf.library.max_load_segment_entropy` | max `PT_LOAD` entropy excluding `.gnu_debugdata` overlap |
+| `elf.library.max_note_or_non_load_entropy` | max entropy of `PT_NOTE` or other non-`PT_LOAD` segments with `p_filesz >= 4096` |
+| `elf.library.has_rwx_load_segment` | true when any `PT_LOAD` has `PF_R|PF_W|PF_X` |
+| `elf.library.suspected_encrypted_or_packed` | true on high executable entropy, high-entropy `PT_NOTE` payload, UPX markers, or high-entropy non-standard sections |
+| `elf.library.encryption_evidence` | exact native encryption evidence strings such as `high_entropy_pt_note_payload` |
+| `elf.library.packer_markers` | observed `UPX0`, `UPX1`, or `UPX!` strings |
+
+## obfuscation
+
+| Metric | Notes |
+| --- | --- |
+| `obfuscation.classification` | `none_or_d8`, `r8_proguard_standard`, `hardened_or_commercial_obfuscator`, `packed_or_encrypted_dex`, or `unknown` |
+| `obfuscation.classification_confidence` | `high`, `medium`, or `low` |
+| `obfuscation.detected_tools` | `{ id, name, category, confidence, evidence[] }` |
+| `obfuscation.compiler_markers` | exact `~~R8`, `~~D8`, ProGuard, Redex, or commercial strings |
+| `obfuscation.class.ratio` | short obfuscated app classes divided by app classes |
+| `obfuscation.res.shortened_ratio` | shortened `res/` or flattened `r/` entries |
+| `obfuscation.native.sectionless_elf_count` | ELFs with `e_shnum === 0` or missing named sections |
+| `obfuscation.assets.high_entropy` | opaque `assets/` paths with entropy >= 7.5 and size >= 1024 |
+| `obfuscation.elf.exec_entropy` | per-library executable entropy |
 
 ## containers
 
