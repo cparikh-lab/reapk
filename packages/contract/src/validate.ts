@@ -95,25 +95,56 @@ function expectEnum<T extends string>(
   return true;
 }
 
-function validateObservationValue(value: unknown, path: string, issues: ValidationIssue[]): void {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
+function isObservationScalar(value: unknown): boolean {
+  return value === null || typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
+}
+
+function validateObservationObject(value: unknown, path: string, issues: ValidationIssue[]): void {
+  if (!isObject(value)) {
+    issues.push(issue(path, "expected object"));
     return;
   }
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) {
-      issues.push(issue(path, "expected finite number"));
+  for (const [key, item] of Object.entries(value)) {
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(key)) {
+      issues.push(issue(`${path}.${key}`, "expected object key"));
     }
+    if (isObservationScalar(item)) {
+      continue;
+    }
+    if (Array.isArray(item)) {
+      item.forEach((entry, i) => {
+        if (!isObservationScalar(entry)) {
+          issues.push(issue(`${path}.${key}[${i}]`, "expected string, number, boolean, or null"));
+        }
+      });
+      continue;
+    }
+    issues.push(issue(`${path}.${key}`, "expected scalar or array of scalars"));
+  }
+}
+
+function validateObservationValue(value: unknown, path: string, issues: ValidationIssue[]): void {
+  if (isObservationScalar(value)) {
     return;
   }
   if (Array.isArray(value)) {
     value.forEach((item, i) => {
-      if (!(item === null || typeof item === "string" || typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item)))) {
-        issues.push(issue(`${path}[${i}]`, "expected string, number, boolean, or null"));
+      if (isObservationScalar(item)) {
+        return;
       }
+      if (isObject(item)) {
+        validateObservationObject(item, `${path}[${i}]`, issues);
+        return;
+      }
+      issues.push(issue(`${path}[${i}]`, "expected scalar or object"));
     });
     return;
   }
-  issues.push(issue(path, "expected string, number, boolean, null, or array of scalars"));
+  if (isObject(value)) {
+    validateObservationObject(value, path, issues);
+    return;
+  }
+  issues.push(issue(path, "expected string, number, boolean, null, object, or array"));
 }
 
 function validateLayerCoverage(value: unknown, path: string, issues: ValidationIssue[]): void {

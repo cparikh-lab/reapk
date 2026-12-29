@@ -120,6 +120,7 @@ export function buildManifest(opts = {}) {
     opts.package ?? "com.example.reapk",
     opts.versionName ?? "1.0.0",
     opts.split ?? "",
+    opts.applicationName ?? "",
   ];
   const idx = Object.fromEntries(strings.map((s, i) => [s, i]));
   const resourceIds = [
@@ -134,6 +135,7 @@ export function buildManifest(opts = {}) {
     0x010104ea,
     0,
     0x01010003,
+    0,
     0,
     0,
     0,
@@ -183,6 +185,14 @@ export function buildManifest(opts = {}) {
       nameIdx: idx.extractNativeLibs,
       type: TYPE_INT_BOOLEAN,
       data: opts.extractNativeLibs ? 0xffffffff : 0,
+    });
+  }
+  if (opts.applicationName) {
+    appAttrs.push({
+      nameIdx: idx.name,
+      type: TYPE_STRING,
+      data: idx[opts.applicationName],
+      raw: idx[opts.applicationName],
     });
   }
   chunks.push(startElement(idx.application, appAttrs));

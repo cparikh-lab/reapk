@@ -113,23 +113,37 @@
       "properties": {
         "kind": {
           "type": "string",
-          "enum": ["apk", "zip_entry", "manifest", "dex", "elf", "abi", "container"]
+          "enum": ["apk", "zip_entry", "manifest", "dex", "elf", "abi", "container", "detector"]
         },
         "id": { "type": "string", "minLength": 1 }
       }
     },
+    "observationScalar": {
+      "anyOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }, { "type": "null" }]
+    },
+    "observationObject": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          { "$ref": "#/$defs/observationScalar" },
+          {
+            "type": "array",
+            "items": { "$ref": "#/$defs/observationScalar" }
+          }
+        ]
+      },
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]*$" }
+    },
     "observationValue": {
       "anyOf": [
-        { "type": "string" },
-        { "type": "number" },
-        { "type": "boolean" },
-        { "type": "null" },
+        { "$ref": "#/$defs/observationScalar" },
         {
           "type": "array",
           "items": {
-            "anyOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }, { "type": "null" }]
+            "anyOf": [{ "$ref": "#/$defs/observationScalar" }, { "$ref": "#/$defs/observationObject" }]
           }
-        }
+        },
+        { "$ref": "#/$defs/observationObject" }
       ]
     },
     "observation": {

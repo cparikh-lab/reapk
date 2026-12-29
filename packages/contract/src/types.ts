@@ -14,8 +14,20 @@ export type GateStatus = (typeof GATE_STATUSES)[number];
 export const COVERAGE_STATUSES = ["complete", "partial", "skipped", "failed", "unknown"] as const;
 export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
 
-export const SUBJECT_KINDS = ["apk", "zip_entry", "manifest", "dex", "elf", "abi", "container"] as const;
+export const SUBJECT_KINDS = ["apk", "zip_entry", "manifest", "dex", "elf", "abi", "container", "detector"] as const;
 export type SubjectKind = (typeof SUBJECT_KINDS)[number];
+
+export const OBFUSCATION_CLASSIFICATIONS = [
+  "none_or_d8",
+  "r8_proguard_standard",
+  "hardened_or_commercial_obfuscator",
+  "packed_or_encrypted_dex",
+  "unknown",
+] as const;
+export type ObfuscationClassification = (typeof OBFUSCATION_CLASSIFICATIONS)[number];
+
+export const DETECTION_CONFIDENCE = ["high", "medium", "low"] as const;
+export type DetectionConfidence = (typeof DETECTION_CONFIDENCE)[number];
 
 export type Sha256Hex = string;
 
@@ -71,12 +83,17 @@ export interface Subject {
   id: string;
 }
 
+export type ObservationScalar = string | number | boolean | null;
+
+export type ObservationObject = {
+  [key: string]: ObservationScalar | ObservationScalar[];
+};
+
 export type ObservationValue =
-  | string
-  | number
-  | boolean
-  | null
-  | Array<string | number | boolean | null>;
+  | ObservationScalar
+  | ObservationScalar[]
+  | ObservationObject
+  | ObservationObject[];
 
 export interface Observation {
   id: string;

@@ -1,0 +1,86 @@
+{
+  "schema": "reapk.detectors.obfuscation-hardening/1.0",
+  "version": "1.0.0",
+  "notes": "Static rule table for compiler markers, packer Application stubs, RASP library names, and numeric thresholds. A match cites the observed string, class name, ZIP path, or ELF field. Vendor attribution stays low or medium unless a vendor-specific marker is present.",
+  "framework_class_prefixes": [
+    "Landroid/",
+    "Landroidx/",
+    "Ljava/",
+    "Ljavax/",
+    "Lkotlin/",
+    "Lkotlinx/",
+    "Lcom/google/",
+    "Ldalvik/",
+    "Lorg/apache/",
+    "Lorg/json/",
+    "Lorg/xml/"
+  ],
+  "classloader_types": [
+    "Ldalvik/system/DexClassLoader;",
+    "Ldalvik/system/InMemoryDexClassLoader;",
+    "Ldalvik/system/BaseDexClassLoader;"
+  ],
+  "thresholds": {
+    "short_class_name_max_ascii": 2,
+    "r8_obfuscated_class_ratio": 0.35,
+    "hardened_obfuscated_class_ratio": 0.7,
+    "shortened_res_ratio": 0.5,
+    "high_entropy_asset": 7.5,
+    "high_entropy_asset_min_bytes": 1024,
+    "elf_exec_entropy": 7.4,
+    "elf_exec_entropy_min_bytes": 4096,
+    "elf_section_entropy": 7.5,
+    "tiny_native_stub_bytes": 4096
+  },
+  "compiler_markers": [
+    { "id": "r8", "marker": "~~R8", "category": "compiler" },
+    { "id": "d8", "marker": "~~D8", "category": "compiler" },
+    { "id": "proguard", "marker": "ProGuard", "category": "compiler" },
+    { "id": "redex", "marker": "Redex", "category": "compiler" }
+  ],
+  "commercial_markers": [
+    { "id": "dexguard", "name": "DexGuard", "needles": ["DexGuard", "guardsquare", "GuardSquare"], "category": "commercial_obfuscator" },
+    { "id": "promon", "name": "Promon", "needles": ["Promon"], "category": "commercial_protector" },
+    { "id": "arxan", "name": "Arxan", "needles": ["Arxan"], "category": "commercial_protector" },
+    { "id": "appsealing", "name": "AppSealing", "needles": ["AppSealing"], "category": "commercial_protector" },
+    { "id": "verimatrix", "name": "Verimatrix", "needles": ["Verimatrix"], "category": "commercial_protector" },
+    { "id": "liapp", "name": "LIAPP", "needles": ["LIAPP"], "category": "commercial_protector" }
+  ],
+  "packer_application_stubs": [
+    { "id": "qihoo_jiagu", "name": "Qihoo Jiagu", "class_names": ["com.stub.StubApp", "com.qihoo.util.StubApp"], "category": "packer" },
+    { "id": "bangcle_secneo", "name": "Bangcle/SecNeo", "class_names": ["com.secneo.apkwrapper.ApplicationWrapper", "com.secneo.apkwrapper.AW"], "category": "packer" },
+    { "id": "tencent_legu", "name": "Tencent Legu", "class_names": ["com.tencent.StubShell.TxAppEntry"], "category": "packer" },
+    { "id": "ijiami", "name": "Ijiami", "class_names": ["com.shell.SuperApplication", "s.h.e.l.l.S"], "category": "packer" },
+    { "id": "baidu", "name": "Baidu Protect", "class_names": ["com.baidu.protect.StubApplication"], "category": "packer" },
+    { "id": "alibaba", "name": "Alibaba Protect", "class_names": ["com.ali.mobisecenhance.StubApplication"], "category": "packer" },
+    { "id": "promon_stub", "name": "Promon", "class_names": ["no.promon.shield.ShieldApplication"], "category": "packer" },
+    { "id": "dexguard_stub", "name": "DexGuard", "class_names": ["com.guardsquare.dexguard.runtime.detection.DexGuardApplication"], "category": "packer" },
+    { "id": "appsealing_stub", "name": "AppSealing", "class_names": ["com.inka.appsealing.AppSealingApplication"], "category": "packer" },
+    { "id": "liapp_stub", "name": "LIAPP", "class_names": ["com.lockincomp.liapp.LiappApplication"], "category": "packer" }
+  ],
+  "rasp_markers": [
+    "root-detection",
+    "rootbeer",
+    "frida",
+    "xposed",
+    "magisk",
+    "substrate",
+    "TracerPid",
+    "ptrace",
+    "promon",
+    "dexguard",
+    "arxan",
+    "appsealing",
+    "verimatrix",
+    "safetynet",
+    "integrity"
+  ],
+  "short_hex_native_lib_pattern": "^lib[0-9a-f]{1,6}\\.so$",
+  "shortened_res_pattern": "^(res|r)/[A-Za-z0-9_-]{1,3}(\\.[a-z0-9]+)?$",
+  "excluded_asset_extensions": [
+    ".png", ".webp", ".jpg", ".jpeg", ".mp4", ".ogg", ".mp3", ".ttf", ".otf",
+    ".zip", ".gz", ".xz", ".zst", ".br", ".prof", ".profm", ".valdimodule",
+    ".spo", ".dex", ".so", ".pak", ".dat"
+  ],
+  "packer_elf_markers": ["UPX0", "UPX1", "UPX!"]
+}

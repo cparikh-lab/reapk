@@ -1,8 +1,18 @@
-import { PAGE_16KB, SYMTAB_RESIDUAL_MAX } from "../limits.js";
+import {
+  ELF_EXEC_ENTROPY_MIN_BYTES,
+  ELF_EXEC_ENTROPY_THRESHOLD,
+  ELF_SECTION_ENTROPY_THRESHOLD,
+  PAGE_16KB,
+  SYMTAB_RESIDUAL_MAX,
+} from "../limits.js";
+import { roundEntropy, shannonEntropySource } from "../entropy.js";
 import { u16le, u32le, u64le, type ByteSource } from "../io.js";
 
 const PT_LOAD = 1;
 const PT_DYNAMIC = 2;
+const PF_X = 1;
+const PF_W = 2;
+const PF_R = 4;
 const DT_NULL = 0;
 const DT_NEEDED = 1;
 const DT_HASH = 4;
@@ -39,8 +49,13 @@ export interface ElfLoadSegment {
   align: number;
   filesz: number;
   memsz: number;
+  flags: number;
   congruent_16kb: boolean;
   align_16kb: boolean;
+  executable: boolean;
+  writable: boolean;
+  readable: boolean;
+  entropy: number | null;
 }
 
 export interface ElfInfo {
@@ -64,6 +79,15 @@ export interface ElfInfo {
   java_exports_undefined: string[];
   defined_exports: string[];
   jni_density_per_mib_text: number | "unknown";
+  e_shnum: number;
+  shstrtab_present: boolean;
+  exec_entropy: number | null;
+  text_entropy: number | null;
+  max_load_segment_entropy: number | null;
+  has_rwx_load_segment: boolean;
+  suspected_encrypted_or_packed: boolean;
+  packer_markers: string[];
+  high_entropy_nonstandard_sections: string[];
 }
 
 export class ElfError extends Error {
@@ -219,6 +243,7 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
       throw new ElfError("truncated program header");
     }
     const pType = readU32(source, off);
+    const pFlags = is64 ? readU32(source, off + 4) : readU32(source, off + 24);
     const pOffset = is64 ? safeNumber(readU64(source, off + 8), "p_offset") : readU32(source, off + 4);
     const pVaddr = is64 ? safeNumber(readU64(source, off + 16), "p_vaddr") : readU32(source, off + 8);
     const pFilesz = is64 ? safeNumber(readU64(source, off + 32), "p_filesz") : readU32(source, off + 16);
@@ -232,8 +257,13 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
         align: pAlign,
         filesz: pFilesz,
         memsz: pMemsz,
+        flags: pFlags,
         congruent_16kb: congruent,
         align_16kb: pAlign >= PAGE_16KB,
+        executable: (pFlags & PF_X) !== 0,
+        writable: (pFlags & PF_W) !== 0,
+        readable: (pFlags & PF_R) !== 0,
+        entropy: null,
       });
     } else if (pType === PT_DYNAMIC) {
       dynamicOff = pOffset;
@@ -448,6 +478,65 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     abiMatch = exp.class === (is64 ? 64 : 32) && exp.machine === machine;
   }
 
+  const gnuDebug = sections.find((s) => s.name === ".gnu_debugdata");
+  const packerMarkers = scanPackerMarkers(source, sections);
+  const highEntropyNonstandard: string[] = [];
+  let textEntropy: number | null = null;
+  if (text && text.size > 0 && text.offset + text.size <= source.size) {
+    textEntropy = roundEntropy(shannonEntropySource(source, text.offset, text.size));
+  }
+
+  let execEntropy: number | null = null;
+  let maxLoadEntropy: number | null = null;
+  let hasRwx = false;
+  let execHighEntropy = false;
+  for (const load of loads) {
+    if (load.readable && load.writable && load.executable) {
+      hasRwx = true;
+    }
+    if (load.filesz <= 0 || load.offset < 0 || load.offset + load.filesz > source.size) {
+      continue;
+    }
+    const entropy = roundEntropy(shannonEntropySource(source, load.offset, load.filesz));
+    load.entropy = entropy;
+    const overlapsDebug =
+      gnuDebug !== undefined &&
+      rangesOverlap(load.offset, load.filesz, gnuDebug.offset, gnuDebug.size);
+    if (!overlapsDebug) {
+      if (maxLoadEntropy === null || entropy > maxLoadEntropy) {
+        maxLoadEntropy = entropy;
+      }
+    }
+    if (load.executable) {
+      if (execEntropy === null || entropy > execEntropy) {
+        execEntropy = entropy;
+      }
+      if (entropy >= ELF_EXEC_ENTROPY_THRESHOLD && load.filesz >= ELF_EXEC_ENTROPY_MIN_BYTES) {
+        execHighEntropy = true;
+      }
+    }
+  }
+
+  if (namedSectionsUsable) {
+    for (const section of sections) {
+      if (!section.name || isStandardElfSection(section.name)) {
+        continue;
+      }
+      if (section.size < ELF_EXEC_ENTROPY_MIN_BYTES || section.offset + section.size > source.size) {
+        continue;
+      }
+      const entropy = shannonEntropySource(source, section.offset, section.size);
+      if (entropy >= ELF_SECTION_ENTROPY_THRESHOLD) {
+        highEntropyNonstandard.push(section.name);
+      }
+    }
+  }
+
+  const textHighEntropy =
+    textEntropy !== null && text !== undefined && text.size >= ELF_EXEC_ENTROPY_MIN_BYTES && textEntropy >= ELF_EXEC_ENTROPY_THRESHOLD;
+  const suspectedEncryptedOrPacked =
+    execHighEntropy || textHighEntropy || highEntropyNonstandard.length > 0 || packerMarkers.length > 0;
+
   return {
     class: is64 ? 64 : 32,
     machine,
@@ -469,5 +558,96 @@ export function parseElf(source: ByteSource, abi: string | null): ElfInfo {
     java_exports_undefined: javaUndefined,
     defined_exports: definedExports,
     jni_density_per_mib_text: density,
+    e_shnum: shnum,
+    shstrtab_present: shstrtabReadable,
+    exec_entropy: execEntropy,
+    text_entropy: textEntropy,
+    max_load_segment_entropy: maxLoadEntropy,
+    has_rwx_load_segment: hasRwx,
+    suspected_encrypted_or_packed: suspectedEncryptedOrPacked,
+    packer_markers: packerMarkers,
+    high_entropy_nonstandard_sections: highEntropyNonstandard,
   };
+}
+
+function rangesOverlap(aOff: number, aSize: number, bOff: number, bSize: number): boolean {
+  if (aSize <= 0 || bSize <= 0) {
+    return false;
+  }
+  return aOff < bOff + bSize && bOff < aOff + aSize;
+}
+
+function isStandardElfSection(name: string): boolean {
+  if (
+    name === ".text" ||
+    name === ".rodata" ||
+    name === ".data" ||
+    name === ".bss" ||
+    name === ".dynsym" ||
+    name === ".dynstr" ||
+    name === ".hash" ||
+    name === ".gnu.hash" ||
+    name === ".dynamic" ||
+    name === ".plt" ||
+    name === ".got" ||
+    name === ".got.plt" ||
+    name === ".init" ||
+    name === ".fini" ||
+    name === ".init_array" ||
+    name === ".fini_array" ||
+    name === ".preinit_array" ||
+    name === ".comment" ||
+    name === ".interp" ||
+    name === ".symtab" ||
+    name === ".strtab" ||
+    name === ".shstrtab" ||
+    name === ".tbss" ||
+    name === ".tdata" ||
+    name === ".gnu_debugdata" ||
+    name === ".eh_frame" ||
+    name === ".eh_frame_hdr" ||
+    name === ".gcc_except_table" ||
+    name === ".ARM.exidx" ||
+    name === ".ARM.extab" ||
+    name === ".ARM.attributes" ||
+    name === ".note.gnu.build-id" ||
+    name === ".note.android.ident" ||
+    name === ".rela.dyn" ||
+    name === ".rela.plt" ||
+    name === ".rel.dyn" ||
+    name === ".rel.plt" ||
+    name === ".relr.dyn"
+  ) {
+    return true;
+  }
+  return (
+    name.startsWith(".debug") ||
+    name.startsWith(".note") ||
+    name.startsWith(".gnu.version") ||
+    name.startsWith(".rela.") ||
+    name.startsWith(".rel.") ||
+    name.startsWith(".plt.") ||
+    name.startsWith(".got.")
+  );
+}
+
+function scanPackerMarkers(
+  source: ByteSource,
+  sections: Array<{ name: string }>,
+): string[] {
+  const found = new Set<string>();
+  for (const section of sections) {
+    if (section.name === "UPX0" || section.name === "UPX1" || section.name === "UPX2" || section.name.includes("UPX!")) {
+      found.add(section.name);
+    }
+  }
+  const scan = Math.min(source.size, 1024 * 1024);
+  if (scan > 0) {
+    const buf = source.read(0, scan);
+    const text = buf.toString("latin1");
+    if (text.includes("UPX!")) found.add("UPX!");
+    if (text.includes("UPX0")) found.add("UPX0");
+    if (text.includes("UPX1")) found.add("UPX1");
+  }
+  return [...found].sort();
 }

@@ -71,6 +71,18 @@ function sysvHash(nchain) {
   return buf;
 }
 
+function highEntropyBytes(n, seed = 0x12345678) {
+  const buf = Buffer.alloc(n);
+  let x = seed >>> 0;
+  for (let i = 0; i < n; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    buf[i] = x & 0xff;
+  }
+  return buf;
+}
+
 export function buildElf(opts = {}) {
   const is64 = opts.class !== 32;
   const machine = opts.machine ?? (is64 ? 183 : 40);
@@ -78,6 +90,7 @@ export function buildElf(opts = {}) {
   const vaddrBias = opts.vaddrBias ?? 0;
   const withText = opts.withText !== false;
   const textSize = opts.textSize ?? 4096;
+  const loadFlags = opts.rwx === true ? 7 : (opts.loadFlags ?? 5);
   const needed = opts.needed ?? ["libc.so"];
   const exports = opts.exports ?? [];
   const undefinedJava = opts.undefinedJava ?? [];
@@ -185,7 +198,7 @@ export function buildElf(opts = {}) {
     const off = ehsize + index * phentsize;
     if (is64) {
       buf.writeUInt32LE(type, off);
-      buf.writeUInt32LE(5, off + 4);
+      buf.writeUInt32LE(loadFlags, off + 4);
       buf.writeBigUInt64LE(BigInt(offset), off + 8);
       buf.writeBigUInt64LE(BigInt(vaddr), off + 16);
       buf.writeBigUInt64LE(BigInt(vaddr), off + 24);
@@ -199,7 +212,7 @@ export function buildElf(opts = {}) {
       buf.writeUInt32LE(vaddr, off + 12);
       buf.writeUInt32LE(filesz, off + 16);
       buf.writeUInt32LE(memsz, off + 20);
-      buf.writeUInt32LE(5, off + 24);
+      buf.writeUInt32LE(loadFlags, off + 24);
       buf.writeUInt32LE(alignVal, off + 28);
     }
   }
@@ -234,7 +247,15 @@ export function buildElf(opts = {}) {
   writeDyn(0, 0);
 
   if (withText) {
-    buf.fill(0x90, textOff, textOff + textBytes);
+    if (opts.highEntropyText) {
+      highEntropyBytes(textBytes).copy(buf, textOff);
+    } else {
+      buf.fill(0x90, textOff, textOff + textBytes);
+    }
+  }
+  if (opts.upxMarker) {
+    const marker = Buffer.from("UPX!", "ascii");
+    marker.copy(buf, Math.min(textOff, buf.length - marker.length));
   }
   if (symtabCount > 0) {
     buf.fill(0, symtabOff, symtabOff + symtabSize);

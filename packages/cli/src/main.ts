@@ -15,7 +15,7 @@ import {
 import { buildAtlas, verifyAtlas } from "./atlas.js";
 import { diffEvidence } from "./diff.js";
 import { evaluatePolicy, policyExitCode } from "./gates.js";
-import { inspectApk, queryEvidence } from "./inspect.js";
+import { inspectApk, inspectSummary, obfuscationView, queryEvidence } from "./inspect.js";
 import { DEFAULT_LIMITS } from "./limits.js";
 import { ZipError } from "./parsers/zip.js";
 import { AxmlError } from "./parsers/axml.js";
@@ -40,8 +40,9 @@ function stdoutJson(value: unknown): void {
 function usageText(): string {
   return `reapk 0.1.0
 Usage:
-  reapk inspect <apk> [--base <base.apk>]
-  reapk query <apk> --layer <layer> [--metric <metric>] [--base <base.apk>]
+  reapk inspect <apk> [--base <base.apk>] [--summary]
+  reapk query <apk|evidence.json> --layer <layer> [--metric <metric>] [--base <base.apk>]
+  reapk query <apk|evidence.json> --view obfuscation [--base <base.apk>]
   reapk validate <evidence.json>
   reapk gate <evidence.json|apk> --policy <policy.json> [--base <base.apk>]
   reapk diff <a.json> <b.json>
@@ -93,11 +94,32 @@ function looksLikeJsonPath(path: string): boolean {
   return path.endsWith(".json");
 }
 
+function loadEvidenceOrInspect(target: string, args: string[]): EvidenceV2 {
+  if (looksLikeJsonPath(target)) {
+    if (parseFlag(args, "--base")) {
+      stderr("--base requires an APK target");
+      process.exit(EXIT_USAGE);
+    }
+    const raw = readJson(target);
+    const valid = validateEvidence(raw);
+    if (!valid.ok) {
+      stderr(valid.issues.map((i) => `${i.path}: ${i.message}`).join("\n"));
+      process.exit(EXIT_INVALID);
+    }
+    return raw as EvidenceV2;
+  }
+  return inspectApk(target, DEFAULT_LIMITS, inspectOptions(args));
+}
+
 function cmdInspect(args: string[]): void {
   const apk = args[0];
   if (!apk || apk.startsWith("--")) usage();
   try {
     const evidence = inspectApk(apk, DEFAULT_LIMITS, inspectOptions(args));
+    if (args.includes("--summary")) {
+      stdoutJson(inspectSummary(evidence));
+      return;
+    }
     stdoutJson(evidence);
   } catch (err) {
     failInvalid(err);
@@ -105,17 +127,26 @@ function cmdInspect(args: string[]): void {
 }
 
 function cmdQuery(args: string[]): void {
-  const apk = args[0];
+  const target = args[0];
   const layer = parseFlag(args, "--layer");
   const metric = parseFlag(args, "--metric");
-  if (!apk || apk.startsWith("--") || !layer) usage();
-  const allowed = ["zip", "manifest", "dex", "elf", "containers"];
-  if (!allowed.includes(layer)) {
+  const view = parseFlag(args, "--view");
+  if (!target || target.startsWith("--") || (!layer && !view)) usage();
+  if (view && view !== "obfuscation") {
+    stderr(`unknown view ${view}`);
+    process.exit(EXIT_USAGE);
+  }
+  const allowed = ["zip", "manifest", "dex", "elf", "containers", "obfuscation"];
+  if (layer && !allowed.includes(layer)) {
     stderr(`unknown layer ${layer}`);
     process.exit(EXIT_USAGE);
   }
   try {
-    const evidence = inspectApk(apk, DEFAULT_LIMITS, inspectOptions(args));
+    const evidence = loadEvidenceOrInspect(target, args);
+    if (view === "obfuscation") {
+      stdoutJson(obfuscationView(evidence));
+      return;
+    }
     const result = queryEvidence(evidence, layer, metric);
     stdoutJson({
       schema: evidence.schema,
